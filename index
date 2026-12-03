@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>稼働報告 管理者</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='6' width='52' height='52' rx='10' fill='%231D2A36'/%3E%3Ctext x='32' y='43' font-size='28' font-weight='900' text-anchor='middle' fill='%23fff'%3E%E7%AE%A1%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EEF1EF; --sheet:#FFFFFF; --ink:#1D2A36; --muted:#5D6A75; --line:#CDD5D2; --soft:#F6F8F7;
+  --shu:#C13B2A; --ok:#2E6A4C; --ng:#8C2F3D; --warn:#9A5A0C; --info:#355A8E;
+  --ok-bg:#E6F1EA; --ng-bg:#F7E6E6; --warn-bg:#FFF4D6; --info-bg:#E7EEF8;
+  font-family:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font-size:14px;line-height:1.6}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+a{color:var(--info)}
+
+/* ログイン */
+.login{max-width:400px;margin:12vh auto 0;background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:28px 24px}
+.login h1{margin:0 0 4px;font-size:1.5rem;font-weight:900}
+.lead{color:var(--muted);font-size:.8125rem;margin:0 0 18px}
+
+/* レイアウト */
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.side{background:var(--ink);color:#DDE4E1;padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+.side .brand{font-weight:900;font-size:1.0625rem;color:#fff;padding:2px 10px 4px}
+.side .env{font-size:.6875rem;color:#9FB0AA;padding:0 10px 14px}
+.nav-g{font-size:.6875rem;color:#8FA19B;letter-spacing:.08em;padding:12px 10px 4px}
+.nav a{display:flex;justify-content:space-between;align-items:center;color:#DDE4E1;text-decoration:none;padding:7px 10px;border-radius:8px;font-weight:500}
+.nav a:hover{background:#2A3A48}
+.nav a[aria-current="page"]{background:#fff;color:var(--ink);font-weight:700}
+.badge{min-width:20px;height:20px;line-height:20px;border-radius:10px;background:var(--shu);color:#fff;font-size:.6875rem;text-align:center;padding:0 6px}
+.main{padding:20px 24px 60px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{font-size:1.25rem;margin:0;font-weight:900}
+.who{display:flex;gap:6px 14px;align-items:center;color:var(--muted);font-size:.8125rem;flex-wrap:wrap}
+.who > *{white-space:nowrap}
+.link{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:.8125rem}
+.mobile-nav{display:none}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}
+  .side{display:none}
+  .mobile-nav{display:block;margin-bottom:12px}
+  .main{padding:14px 12px 60px}
+}
+
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{font-size:1rem;margin:0 0 10px;font-weight:900}
+.card.loading{opacity:.55;pointer-events:none}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar .grow{flex:1}
+.hint{font-size:.75rem;color:var(--muted);margin:4px 0 10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi span{display:block;font-size:.75rem;color:var(--muted)}
+.kpi b{font-size:1.5rem;font-weight:900;font-variant-numeric:tabular-nums}
+.kpi.alert b{color:var(--ng)}
+
+select,input,textarea{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--sheet);min-height:36px}
+textarea{resize:vertical;min-height:60px;width:100%}
+.btn{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:7px 14px;cursor:pointer;font-weight:700;min-height:36px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.danger{color:var(--ng);border-color:#E3BFC5}
+.btn.ok{color:var(--ok);border-color:#BFD9C9}
+.btn.sm{padding:3px 10px;min-height:28px;font-size:.8125rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:70vh}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;white-space:nowrap}
+th{background:var(--soft);font-size:.75rem;color:var(--muted);font-weight:700;position:sticky;top:0;z-index:1}
+td.wrap{white-space:normal;min-width:180px}
+td.num,th.num{text-align:right}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:#FAFBFB}
+.fx{color:var(--muted)}
+.empty{color:var(--muted);padding:16px;text-align:center}
+
+.tag{display:inline-block;font-size:.6875rem;font-weight:700;border-radius:4px;padding:1px 7px;white-space:nowrap}
+.t-ok{background:var(--ok-bg);color:var(--ok)}
+.t-ng{background:var(--ng-bg);color:var(--ng)}
+.t-warn{background:var(--warn-bg);color:var(--warn)}
+.t-info{background:var(--info-bg);color:var(--info)}
+.t-mute{background:var(--soft);color:var(--muted)}
+
+.msgs{margin:0 0 12px;padding:10px 14px 10px 28px;background:var(--warn-bg);border-radius:8px;font-size:.8125rem}
+.msgs li{margin:2px 0}
+.msgs.err{background:var(--ng-bg)}
+.msgs.ok{background:var(--ok-bg)}
+
+/* シフト表 */
+.grid td,.grid th{padding:0;text-align:center;min-width:74px}
+.grid th{padding:4px 2px}
+.grid th.name,.grid td.name{position:sticky;left:0;background:var(--sheet);z-index:2;text-align:left;padding:4px 10px;min-width:130px;font-weight:700}
+.grid th.name{background:var(--soft);z-index:3}
+.grid input{border:0;border-radius:0;width:100%;min-height:34px;text-align:center;font-size:.75rem;padding:2px;background:transparent}
+.grid td.c-wish{background:var(--warn-bg)}
+.grid td.c-fixed{background:var(--ok-bg)}
+.grid td.c-off{background:#ECEFEE}
+.grid td.c-out{background:#F7F8F8}
+.grid td.c-dirty{box-shadow:inset 0 0 0 2px var(--info)}
+.grid th.sat{color:var(--info)} .grid th.sun,.grid th.closed{color:var(--ng)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px;border:1px solid var(--line)}
+
+dialog{border:1px solid var(--line);border-radius:14px;padding:20px 22px;width:min(94vw,560px);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{margin:0 0 14px;font-size:1.0625rem}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:.75rem;color:var(--muted);font-weight:700}
+.form label.full{grid-column:1/-1}
+.form input,.form select,.form textarea{width:100%;font-weight:400;color:var(--ink)}
+.form .ro{background:var(--soft);color:var(--muted)}
+.checks{display:flex;flex-wrap:wrap;gap:6px 12px;font-weight:400;color:var(--ink)}
+.checks label{flex-direction:row;align-items:center;gap:5px;font-weight:400;color:var(--ink);font-size:.8125rem}
+.checks input{width:auto;min-height:0}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.error{color:var(--ng);font-size:.8125rem;margin:8px 0 0;font-weight:500}
+.error:empty{display:none}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;
+  font-size:.875rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:min(92vw,560px);white-space:pre-line;z-index:50}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.busy{position:fixed;inset:0;background:rgba(238,241,239,.55);display:flex;align-items:center;justify-content:center;z-index:40;font-weight:700}
+.busy span{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:12px 18px}
+</style>
+</head>
+<body>
+
+<main id="loginView" class="login" hidden>
+  <h1>稼働報告 管理者</h1>
+  <p class="lead">管理者として登録されたメールアドレスとパスワードでログインしてください。</p>
+  <form id="loginForm" class="form" style="grid-template-columns:1fr" novalidate>
+    <label>メールアドレス<input type="email" id="loginEmail" autocomplete="username" required></label>
+    <label>パスワード<input type="password" id="loginPass" autocomplete="current-password" required></label>
+    <p class="error" id="loginError" role="alert"></p>
+    <button class="btn primary" type="submit" id="loginBtn">ログイン</button>
+  </form>
+</main>
+
+<div id="appView" class="shell" hidden>
+  <aside class="side">
+    <div class="brand">稼働報告 管理者</div>
+    <div class="env" id="envLabel"></div>
+    <nav class="nav" id="nav" aria-label="メニュー"></nav>
+  </aside>
+  <div class="main">
+    <select class="mobile-nav" id="mobileNav" aria-label="メニュー"></select>
+    <header class="top">
+      <h1 id="pageTitle"></h1>
+      <div class="who"><span id="adminName"></span><a id="sheetLink" target="_blank" rel="noopener">スプレッドシート</a>
+        <button type="button" class="link" id="pwBtn">パスワード変更</button><button type="button" class="link" id="logoutBtn">ログアウト</button></div>
+    </header>
+    <div id="page"></div>
+  </div>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm" novalidate><h2 id="dlgTitle"></h2><div id="dlgBody"></div>
+  <p class="error" id="dlgError" role="alert"></p>
+  <div class="row" id="dlgActions"></div></form></dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="busy" id="busy" hidden><span id="busyText">処理しています…</span></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===== 設定：稼働者用と同じGASのウェブアプリURL ===== */
+  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbx4SbsONCkNd2JVqfysnFyrmyLPGLls2vwgONlZgKvuQXa5bai59x18KFckEzEBg7Cd/exec';
+  const KEY = 'blks_kintai_admin_token';
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const hm = m => (m === '' || m == null ? '' : `${Math.floor(Number(m) / 60)}:${pad(Number(m) % 60)}`);
+  const yen = v => (v === '' || v == null ? '' : `${Number(v).toLocaleString('ja-JP')}`);
+  const md = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`;
+  const WD = '日月火水木金土';
+  const wd = s => WD[new Date(s + 'T00:00:00Z').getUTCDay()];
+  const S = { boot: null, page: 'dash', ym: '', cache: {} };
+
+  /* ---------- 保存とAPI ---------- */
+  const store = {
+    get() { try { return localStorage.getItem(KEY); } catch (e) { return S.mem || null; } },
+    set(v) { S.mem = v; try { localStorage.setItem(KEY, v); } catch (e) {} },
+    clear() { S.mem = null; try { localStorage.removeItem(KEY); } catch (e) {} },
+  };
+  async function post(action, params) {
+    let res;
+    try {
+      res = await fetch(GAS_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action: action }, params || {})), redirect: 'follow' });
+    } catch (e) { throw new Error('サーバーに接続できません。通信環境を確認してください。'); }
+    let json;
+    try { json = await res.json(); } catch (e) { throw new Error('サーバーの応答を読み取れません。GASのURLとデプロイを確認してください。'); }
+    if (!json.ok) { const err = new Error(json.error || 'エラーが発生しました。'); err.code = json.code || ''; throw err; }
+    return json.data;
+  }
+  async function api(action, params, busyText) {
+    if (busyText) { $('busyText').textContent = busyText; $('busy').hidden = false; }
+    try {
+      return await post(action, Object.assign({ token: store.get() }, params || {}));
+    } catch (e) {
+      if (e.code === 'SESSION_EXPIRED') { showLogin(e.message); e.handled = true; }
+      throw e;
+    } finally {
+      if (busyText) $('busy').hidden = true;
+    }
+  }
+  const msg = e => String(e && e.message ? e.message : e);
+  let toastTimer;
+  function toast(t) {
+    $('toast').textContent = t; $('toast').classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 5000);
+  }
+  const fail = e => { if (!e.handled) toast(msg(e)); };
+
+  /* ---------- ダイアログ ---------- */
+  function dialog(title, html, actions) {
+    return new Promise(resolve => {
+      $('dlgTitle').textContent = title;
+      $('dlgBody').innerHTML = html;
+      $('dlgError').textContent = '';
+      $('dlgActions').innerHTML = '';
+      const close = v => { $('dlg').close(); resolve(v); };
+      actions.forEach(a => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn ' + (a.cls || ''); b.textContent = a.label;
+        b.addEventListener('click', async () => {
+          if (!a.run) return close(null);
+          b.disabled = true; $('dlgError').textContent = '';
+          try { const v = await a.run(); if (v !== false) close(v); }
+          catch (e) { if (!e.handled) $('dlgError').textContent = msg(e); else close(null); }
+          finally { b.disabled = false; }
+        });
+        $('dlgActions').appendChild(b);
+      });
+      $('dlg').onclose = () => resolve(null);
+      $('dlg').showModal();
+    });
+  }
+  async function confirmBox(title, text, okLabel, cls) {
+    let ok = false;
+    await dialog(title, `<p style="white-space:pre-line;margin:0">${esc(text)}</p>`,
+      [{ label: 'やめる' }, { label: okLabel || 'OK', cls: cls || 'primary', run: () => { ok = true; return true; } }]);
+    return ok;
+  }
+  const fv = id => { const el = $(id); return el ? el.value : ''; };
+
+  function timeOptions(sel, blank) {
+    const out = [blank ? `<option value="">${blank}</option>` : ''];
+    for (let i = 0; i < 96; i++) { const v = `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`; out.push(`<option${v === sel ? ' selected' : ''}>${v}</option>`); }
+    return out.join('');
+  }
+  function breakOptions(sel) {
+    const out = [];
+    for (let m = 0; m <= 240; m += 15) out.push(`<option value="${m}"${String(m) === String(sel) ? ' selected' : ''}>${m}分</option>`);
+    return out.join('');
+  }
+  function monthSelect(id, cur) {
+    const ms = (S.boot && S.boot.months) || [];
+    const list = ms.indexOf(cur) >= 0 || !cur ? ms : [cur].concat(ms);
+    return `<select id="${id}" aria-label="対象月">${list.map(m => `<option value="${m}"${m === cur ? ' selected' : ''}>${m.slice(0, 4)}年${+m.slice(5)}月</option>`).join('')}</select>`;
+  }
+  const prevMonth = () => { const t = S.boot.today; const d = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 2, 1)); return d.toISOString().slice(0, 7); };
+  const card = (title, inner, id) => `<section class="card"${id ? ` id="${id}"` : ''}>${title ? `<h2>${esc(title)}</h2>` : ''}${inner}</section>`;
+  const msgList = (items, cls) => (items && items.length ? `<ul class="msgs ${cls || ''}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '');
+
+  /* ---------- ページ一覧 ---------- */
+  const PAGES = [
+    { g: '勤怠' },
+    { id: 'dash', name: 'ダッシュボード', render: renderDash },
+    { id: 'records', name: '稼働記録', render: renderRecords },
+    { id: 'requests', name: '打刻修正の申請', render: renderRequests, badge: () => (S.boot ? S.boot.pending : 0) },
+    { id: 'shift', name: 'シフト表', render: renderShift },
+    { id: 'summary', name: 'サマリ・PDF', render: renderSummary },
+    { g: 'メンバー・設定' },
+    { id: 'members', name: 'メンバー', render: renderMembers },
+    { id: 'locations', name: '勤務地・休業日', render: renderLocations },
+    { id: 'alerts', name: 'アラート', render: renderAlerts },
+    { g: '請求・帳票' },
+    { id: 'billing', name: '稼働実績（請求用）', render: renderBilling },
+    { id: 'docs', name: '帳票の発行', render: renderDocs },
+    { id: 'master', name: '条件マスタ・勤務場所', render: renderMaster },
+    { id: 'settings', name: '発行の設定・管理者', render: renderSettings },
+  ];
+
+  function buildNav() {
+    $('nav').innerHTML = PAGES.map(p => (p.g ? `<div class="nav-g">${esc(p.g)}</div>`
+      : `<a href="#${p.id}" data-page="${p.id}"${p.id === S.page ? ' aria-current="page"' : ''}><span>${esc(p.name)}</span>${p.badge && p.badge() ? `<span class="badge">${p.badge()}</span>` : ''}</a>`)).join('');
+    $('mobileNav').innerHTML = PAGES.filter(p => !p.g).map(p => `<option value="${p.id}"${p.id === S.page ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  }
+  function go(id) {
+    const p = PAGES.find(x => x.id === id) || PAGES[1];
+    S.page = p.id;
+    if (location.hash !== '#' + p.id) history.replaceState(null, '', '#' + p.id);
+    $('pageTitle').textContent = p.name;
+    buildNav();
+    $('page').innerHTML = '<div class="card loading">読み込んでいます…</div>';
+    Promise.resolve(p.render()).catch(e => { if (!e.handled) $('page').innerHTML = card('', `<p class="error">${esc(msg(e))}</p>`); });
+  }
+
+  /* ---------- ログイン ---------- */
+  function showLogin(text) {
+    store.clear();
+    $('appView').hidden = true; $('loginView').hidden = false;
+    $('loginError').textContent = text || '';
+  }
+  async function boot() {
+    S.boot = await api('adminBoot');
+    $('adminName').textContent = `${S.boot.admin.name} さん`;
+    $('envLabel').textContent = S.boot.appName;
+    $('sheetLink').href = S.boot.sheetUrl;
+    S.ym = S.boot.today.slice(0, 7);
+    $('loginView').hidden = true; $('appView').hidden = false;
+    go((location.hash || '#dash').slice(1));
+  }
+  async function refreshPending() {
+    try { const r = await api('adminRequests'); S.boot.pending = r.requests.filter(x => x.status === '申請中').length; buildNav(); } catch (e) {}
+  }
+
+  /* ========== ダッシュボード ========== */
+  async function renderDash() {
+    const d = await api('adminDashboard');
+    const unreg = d.rows.filter(r => r.status === '未登録' && r.shift !== '休み').length;
+    const tone = { '未登録': 't-warn', '勤務中': 't-info', '退勤済み': 't-ok', '欠勤': 't-ng' };
+    $('page').innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><span>今日（${md(d.today)}・${d.weekday}）の出勤</span><b>${d.rows.filter(r => r.status === '勤務中' || r.status === '退勤済み').length}<small style="font-size:.8rem;font-weight:500"> / ${d.rows.length}名</small></b></div>
+        <div class="kpi${unreg ? ' alert' : ''}"><span>未登録</span><b>${unreg}</b></div>
+        <div class="kpi${d.pendingRequests ? ' alert' : ''}"><span>打刻修正の申請中</span><b>${d.pendingRequests}</b></div>
+        <div class="kpi"><span>未確定のシフト希望</span><b>${d.wishes}</b></div>
+        <div class="kpi${d.noOut.length ? ' alert' : ''}"><span>退勤未送信（31日以内）</span><b>${d.noOut.length}</b></div>
+      </div>
+      ${d.skip ? `<ul class="msgs"><li>今日は${esc(d.skip)}のため、アラートは送りません。</li></ul>` : ''}
+      ${card('今日の状況', `<div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th>状況</th><th>予定</th><th>出勤</th><th>退勤</th><th>勤務場所</th><th>アラート</th><th>備考</th></tr></thead><tbody>
+        ${d.rows.map(r => `<tr><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td><span class="tag ${tone[r.status] || 't-mute'}">${esc(r.status)}</span>${r.inKind === '遅刻' ? ' <span class="tag t-warn">遅刻</span>' : ''}${r.outKind === '早退' ? ' <span class="tag t-info">早退</span>' : ''}</td>
+          <td>${esc(r.shift)}</td><td>${esc(r.start)}</td><td>${esc(r.end)}</td><td>${esc(r.place)}</td><td>${esc(r.alert)}${r.alerted ? ' <span class="tag t-warn">送信済み</span>' : ''}</td><td class="wrap">${esc(r.note)}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">有効なメンバーがいません。</td></tr>'}
+      </tbody></table></div>`)}
+      ${d.noOut.length ? card('退勤が送信されていない日', `<p class="hint">本人に打刻修正の申請を出してもらうか、「稼働記録」で直接修正してください。</p>
+        <div class="tablewrap"><table><thead><tr><th>日付</th><th>氏名</th></tr></thead><tbody>${d.noOut.map(r => `<tr><td>${md(r.date)}（${wd(r.date)}）</td><td>${esc(r.name)}</td></tr>`).join('')}</tbody></table></div>`) : ''}`;
+  }
+
+  /* ========== 稼働記録 ========== */
+  async function renderRecords() {
+    const ym = S.ym;
+    const d = await api('adminRecords', { ym: ym });
+    S.cache.records = d;
+    const who = S.cache.recWho || '';
+    const list = d.records.filter(r => !who || r.email === who);
+    const tone = { '出勤': 't-ok', '遅刻': 't-warn', '欠勤': 't-ng', '退勤': 't-info', '早退': 't-info' };
+    const tw = list.reduce((t, r) => t + (Number(r.workMin) || 0), 0);
+    const to = list.reduce((t, r) => t + (Number(r.overtime) || 0), 0);
+    const ty = list.reduce((t, r) => t + (Number(r.transportYen) || 0), 0);
+    $('page').innerHTML = card('', `
+      <div class="bar">${monthSelect('recYm', ym)}
+        <select id="recWho"><option value="">全員</option>${d.users.map(u => `<option value="${esc(u.email)}"${u.email === who ? ' selected' : ''}>${esc((u.no ? u.no + ' ' : '') + u.name)}${u.active ? '' : '（無効）'}</option>`).join('')}</select>
+        <span class="grow"></span><button class="btn primary" id="recAdd">記録を追加</button></div>
+      <p class="hint">実働 ${hm(tw)}　残業 ${hm(to)}　交通費 ${yen(ty)}円　（${list.length}件）。行の「修正」から、時刻・区分・交通費を直接直せます（変更は確定ログに残ります）。</p>
+      <div class="tablewrap"><table><thead><tr><th>日付</th><th>氏名</th><th>区分</th><th>勤務場所</th><th>出勤</th><th>退勤</th><th class="num">休憩</th><th class="num">実働</th><th class="num">残業</th><th class="num">交通費</th><th>備考</th><th></th></tr></thead><tbody>
+      ${list.map((r, i) => `<tr><td>${md(r.date)}（${wd(r.date)}）</td><td>${esc(r.name)}</td>
+        <td>${[r.inKind, r.outKind].filter(Boolean).map(k => `<span class="tag ${tone[k] || 't-mute'}">${esc(k)}</span>`).join(' ')}${r.inKind && r.inKind !== '欠勤' && !r.outKind ? ' <span class="tag t-ng">退勤なし</span>' : ''}</td>
+        <td>${esc(r.place)}</td><td>${esc(r.start)}</td><td>${esc(r.end)}</td><td class="num">${r.outKind ? esc(r.breakMin) + '分' : ''}</td>
+        <td class="num">${hm(r.workMin)}</td><td class="num">${r.overtime ? hm(r.overtime) : ''}</td><td class="num">${yen(r.transportYen)}</td>
+        <td class="wrap">${esc([r.inNote, r.outNote, r.transport].filter(Boolean).join('／'))}</td>
+        <td><button class="btn sm" data-edit="${i}">修正</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">この月の記録はありません。</td></tr>'}
+      </tbody></table></div>`);
+    $('recYm').onchange = e => { S.ym = e.target.value; go('records'); };
+    $('recWho').onchange = e => { S.cache.recWho = e.target.value; go('records'); };
+    $('recAdd').onclick = () => editRecord(null);
+    document.querySelectorAll('[data-edit]').forEach(b => { b.onclick = () => editRecord(list[+b.dataset.edit]); });
+  }
+
+  async function editRecord(r) {
+    const d = S.cache.records;
+    const isNew = !r;
+    r = r || { email: S.cache.recWho || '', date: S.boot.today, inKind: '出勤', start: '09:00', end: '18:00', breakMin: d.defaultBreak, outKind: '退勤', place: '' };
+    const places = d.places.slice();
+    if (r.place && places.indexOf(r.place) < 0) places.unshift(r.place);
+    const html = `<div class="form">
+      <label>メンバー<select id="fWho"${isNew ? '' : ' disabled'}>${d.users.map(u => `<option value="${esc(u.email)}"${u.email === r.email ? ' selected' : ''}>${esc((u.no ? u.no + ' ' : '') + u.name)}</option>`).join('')}</select></label>
+      <label>日付<input type="date" id="fDate" value="${esc(r.date)}"${isNew ? '' : ' disabled'}></label>
+      <label>出勤区分<select id="fIn">${['出勤', '遅刻', '欠勤'].map(k => `<option${k === r.inKind ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label>勤務場所<select id="fPlace"><option value="">（管理者入力）</option>${places.map(p => `<option${p === r.place ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
+      <label>出勤時刻<select id="fStart">${timeOptions(r.start, '--:--')}</select></label>
+      <label>退勤時刻<select id="fEnd">${timeOptions(r.end, '（まだ）')}</select></label>
+      <label>退勤区分<select id="fOut">${['退勤', '早退'].map(k => `<option${k === r.outKind ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label>休憩<select id="fBreak">${breakOptions(r.outKind ? r.breakMin : d.defaultBreak)}</select></label>
+      <label>交通費（円）<input id="fYen" inputmode="numeric" value="${esc(r.transportYen)}"></label>
+      <label>交通費の内訳<input id="fTrans" value="${esc(r.transport)}"></label>
+      <label class="full">出勤の理由・備考<input id="fInNote" value="${esc(r.inNote)}"></label>
+      <label class="full">退勤の理由・備考<input id="fOutNote" value="${esc(r.outNote)}"></label></div>
+      <p class="hint">欠勤にすると、時刻と交通費は消えます。保存すると備考に「管理者修正」と記録されます。</p>`;
+    const actions = [{ label: '閉じる' }];
+    if (!isNew) actions.push({ label: '記録を削除', cls: 'danger', run: async () => {
+      if (!window.confirm(`${r.name} さんの ${md(r.date)} の記録を削除します。よろしいですか？`)) return false;
+      await api('adminRecordDelete', { email: r.email, date: r.date }); toast('記録を削除しました。'); return true; } });
+    actions.push({ label: '保存', cls: 'primary', run: async () => {
+      await api('adminRecordSave', { email: fv('fWho'), date: fv('fDate'), entry: {
+        inKind: fv('fIn'), place: fv('fPlace'), start: fv('fStart'), end: fv('fEnd'), outKind: fv('fOut'), breakMin: Number(fv('fBreak')),
+        transportYen: fv('fYen'), transport: fv('fTrans'), inNote: fv('fInNote'), outNote: fv('fOutNote') } });
+      toast('記録を保存しました。'); return true; } });
+    const done = await dialog(isNew ? '記録を追加' : `${r.name} さん ${md(r.date)}（${wd(r.date)}）`, html, actions);
+    if (done) go('records');
+  }
+
+  /* ========== 申請 ========== */
+  async function renderRequests() {
+    const d = await api('adminRequests');
+    S.boot.pending = d.requests.filter(x => x.status === '申請中').length; buildNav();
+    const only = S.cache.reqAll ? null : '申請中';
+    const list = d.requests.filter(r => !only || r.status === only);
+    const tone = { '申請中': 't-warn', '承認': 't-ok', '却下': 't-ng', '取消': 't-mute' };
+    $('page').innerHTML = card('', `<div class="bar"><select id="reqFilter"><option value="">申請中だけ</option><option value="all"${S.cache.reqAll ? ' selected' : ''}>すべて（最新300件）</option></select></div>
+      <p class="hint">承認すると、その日の稼働記録が申請どおりに直り、本人にメールで知らせます。</p>
+      <div class="tablewrap"><table><thead><tr><th>申請日時</th><th>氏名</th><th>内容</th><th>理由</th><th>状態</th><th>管理者コメント・結果</th><th></th></tr></thead><tbody>
+      ${list.map((r, i) => `<tr><td>${esc(r.appliedAt.slice(5, 16))}</td><td>${esc(r.name)}</td><td>${esc(r.label)}</td><td class="wrap">${esc(r.note)}</td>
+        <td><span class="tag ${tone[r.status] || 't-mute'}">${esc(r.status)}</span></td><td class="wrap">${esc([r.comment, r.status !== '申請中' ? r.result : ''].filter(Boolean).join('／'))}</td>
+        <td>${r.status === '申請中' ? `<button class="btn sm ok" data-dec="${i}" data-st="承認">承認</button> <button class="btn sm danger" data-dec="${i}" data-st="却下">却下</button>` : ''}</td></tr>`).join('')
+        || '<tr><td colspan="7" class="empty">対象の申請はありません。</td></tr>'}
+      </tbody></table></div>`);
+    $('reqFilter').onchange = e => { S.cache.reqAll = !!e.target.value; go('requests'); };
+    document.querySelectorAll('[data-dec]').forEach(b => { b.onclick = async () => {
+      const r = list[+b.dataset.dec]; const st = b.dataset.st;
+      const done = await dialog(`${st}：${r.name} さん`, `<p style="margin:0 0 10px">${esc(r.label)}<br><span class="hint">理由：${esc(r.note)}</span></p>
+        <div class="form"><label class="full">管理者コメント（本人へのメールに載ります・任意）<textarea id="fCmt"></textarea></label></div>`,
+        [{ label: 'やめる' }, { label: `${st}する`, cls: st === '承認' ? 'primary' : 'danger', run: async () => {
+          const res = await api('adminRequestDecide', { id: r.id, status: st, comment: fv('fCmt') });
+          toast(`${st}しました。${res.mailed ? '本人にメールで知らせました。' : '（通知メールは送れませんでした）'}`); return true; } }]);
+      if (done) go('requests');
+    }; });
+  }
+
+  /* ========== シフト表 ========== */
+  async function renderShift() {
+    const ym = S.cache.shiftYm || nextMonth();
+    const d = await api('adminShiftMonth', { ym: ym });
+    drawShift(d);
+  }
+  function nextMonth() { const t = S.boot.today; return new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 1)).toISOString().slice(0, 7); }
+  function drawShift(d) {
+    S.cache.shift = d;
+    const cls = (u, day, c) => {
+      if (c) return c.state === '希望' ? 'c-wish' : (c.kind === '休み' ? 'c-off' : 'c-fixed');
+      return u.workdays.indexOf(day.wd) < 0 || day.closed ? 'c-out' : '';
+    };
+    $('page').innerHTML = card('', `
+      <div class="bar">${monthSelect('shYm', d.ym)}<span class="grow"></span>
+        <button class="btn" id="shSaveQuiet">確定（通知しない）</button><button class="btn primary" id="shSave">確定して通知</button></div>
+      <p class="hint">セルに「9:00-18:00」か「休」を入力します（時刻は15分刻み）。黄色は本人の希望（未確定）です。「確定」を押すと、表に出ているメンバーのこの月のシフトが、表の内容で確定します（休憩は${d.defaultBreak}分固定）。</p>
+      <div class="legend"><span><i style="background:var(--ok-bg)"></i>確定</span><span><i style="background:var(--warn-bg)"></i>希望（未確定）</span><span><i style="background:#ECEFEE"></i>休み</span><span><i style="background:#F7F8F8"></i>勤務曜日外・休業日</span><span><i style="box-shadow:inset 0 0 0 2px var(--info)"></i>変更あり</span></div>
+      <div class="tablewrap"><table class="grid"><thead><tr><th class="name">氏名</th>${d.days.map(x => `<th class="${x.wd === '土' ? 'sat' : x.wd === '日' ? 'sun' : ''}${x.closed ? ' closed' : ''}" title="${esc(x.closed || '')}">${x.d}<br>${x.wd}</th>`).join('')}</tr></thead><tbody>
+      ${d.users.map(u => `<tr><td class="name">${esc((u.no ? u.no + ' ' : '') + u.name)}</td>${d.days.map(x => {
+        const c = (d.cells[u.email] || {})[x.date];
+        return `<td class="${cls(u, x, c)}"><input data-e="${esc(u.email)}" data-d="${x.date}" value="${esc(c ? c.text : '')}" title="${esc(c && c.note ? '希望メモ：' + c.note : '')}" aria-label="${esc(u.name)} ${x.d}日"></td>`; }).join('')}</tr>`).join('')
+        || `<tr><td class="empty" colspan="${d.days.length + 1}">有効なメンバーがいません。</td></tr>`}
+      </tbody></table></div>`);
+    $('shYm').onchange = e => { S.cache.shiftYm = e.target.value; go('shift'); };
+    document.querySelectorAll('.grid input').forEach(inp => {
+      inp.dataset.orig = inp.value;
+      inp.addEventListener('input', () => inp.parentElement.classList.toggle('c-dirty', inp.value !== inp.dataset.orig));
+    });
+    const save = async notify => {
+      const grid = {};
+      document.querySelectorAll('.grid input').forEach(i => { (grid[i.dataset.e] = grid[i.dataset.e] || {})[i.dataset.d] = i.value.trim(); });
+      if (!(await confirmBox('シフトの確定', `${d.ym} のシフトを、表の内容で確定します。${notify ? '\n各メンバーにメールで知らせます。' : '\n通知メールは送りません。'}`, '確定する'))) return;
+      try {
+        const res = await api('adminShiftSave', { ym: d.ym, grid: grid, notify: notify }, '確定しています…');
+        drawShift(res.month);
+        toast(`${res.saved}件のシフトを確定しました。${notify ? `${res.sent}名に通知しました。` : ''}`);
+      } catch (e) { fail(e); }
+    };
+    $('shSave').onclick = () => save(true);
+    $('shSaveQuiet').onclick = () => save(false);
+  }
+
+  /* ========== サマリ ========== */
+  async function renderSummary() {
+    if (!S.cache.members) S.cache.members = await api('adminMembers');
+    const users = S.cache.members.users;
+    const ym = S.cache.sumYm || S.ym;
+    const email = S.cache.sumWho || (users.find(u => u.active) || users[0] || {}).email || '';
+    let body = '<p class="empty">メンバーを選んでください。</p>';
+    if (email) {
+      const d = await api('adminSummary', { email: email, ym: ym });
+      const t = d.totals;
+      body = `<p class="hint">出勤 ${t.days}日　予定 ${hm(t.plan)}　実働 ${hm(t.work)}　残業 ${hm(t.over)}　休憩 ${hm(t.brk)}　交通費 ${yen(t.yen)}円　遅刻 ${t.late}回　早退 ${t.early}回　欠勤 ${t.absent}日</p>
+        <div class="tablewrap"><table><thead><tr>${d.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
+        ${d.rows.map(r => `<tr>${r.map((v, j) => `<td${j === r.length - 1 ? ' class="wrap"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}
+        <tr>${d.total.map(v => `<td><b>${esc(v)}</b></td>`).join('')}</tr></tbody></table></div>`;
+    }
+    $('page').innerHTML = card('', `<div class="bar">${monthSelect('sumYm', ym)}
+      <select id="sumWho">${users.map(u => `<option value="${esc(u.email)}"${u.email === email ? ' selected' : ''}>${esc((u.no ? u.no + ' ' : '') + u.name)}${u.active ? '' : '（無効）'}</option>`).join('')}</select>
+      <span class="grow"></span><button class="btn" id="sumPdf">この人のPDFを保存</button><button class="btn primary" id="sumPdfAll">全員分のPDFを保存</button></div>${body}`);
+    $('sumYm').onchange = e => { S.cache.sumYm = e.target.value; go('summary'); };
+    $('sumWho').onchange = e => { S.cache.sumWho = e.target.value; go('summary'); };
+    $('sumPdf').onclick = async () => {
+      try { const f = await api('adminSummaryPdf', { email: fv('sumWho'), ym: fv('sumYm') }, 'PDFを作成しています…');
+        await dialog('PDFを保存しました', `<p>Googleドライブの「稼働サマリPDF」フォルダに保存しました。</p><p><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a></p>`, [{ label: '閉じる', cls: 'primary' }]);
+      } catch (e) { fail(e); }
+    };
+    $('sumPdfAll').onclick = async () => {
+      if (!(await confirmBox('全員分のPDF', `${fv('sumYm')} の全員分のサマリを、1人1ファイルのPDFで保存します。人数が多いと数分かかります。`, '作成する'))) return;
+      try { const r = await api('adminSummaryPdfAll', { ym: fv('sumYm') }, 'PDFを作成しています（数分かかることがあります）…');
+        await dialog(`${r.files.length}件のPDFを保存しました`, `<ul>${r.files.map(f => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a></li>`).join('')}</ul>
+          ${r.skipped.length ? `<p class="hint">記録がないため作成しなかった人：${esc(r.skipped.join('、'))}</p>` : ''}${r.left.length ? `<p class="error">時間切れで未作成：${esc(r.left.join('、'))}（もう一度実行してください）</p>` : ''}`, [{ label: '閉じる', cls: 'primary' }]);
+      } catch (e) { fail(e); }
+    };
+  }
+
+  /* ========== メンバー ========== */
+  async function renderMembers() {
+    const d = S.cache.members = await api('adminMembers');
+    $('page').innerHTML = card('', `<div class="bar"><span class="grow"></span><button class="btn primary" id="mAdd">メンバーを追加</button></div>
+      <p class="hint">稼働者の名簿です（ユーザーシート）。社員番号は条件マスタのスタッフ番号と同じ番号にしてください（請求の集計に使います）。</p>
+      <div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th>メールアドレス</th><th>勤務曜日</th><th>契約時間</th><th>アラート</th><th>勤務地</th><th>パスワード</th><th>状態</th><th></th></tr></thead><tbody>
+      ${d.users.map((u, i) => `<tr><td>${esc(u.no) || '<span class="tag t-warn">未入力</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.workdays)}</td><td>${esc(u.contractLabel)}</td><td>${esc(u.alertLabel)}</td>
+        <td class="wrap">${esc(u.places.join('、'))}</td><td>${u.hasPassword ? '<span class="tag t-ok">設定済み</span>' : '<span class="tag t-warn">未設定</span>'}</td>
+        <td>${u.active ? '<span class="tag t-ok">有効</span>' : '<span class="tag t-mute">無効</span>'}</td>
+        <td><button class="btn sm" data-m="${i}">編集</button> <button class="btn sm" data-pw="${i}">パスワード</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">メンバーがいません。</td></tr>'}
+      </tbody></table></div>`);
+    $('mAdd').onclick = () => editMember(null);
+    document.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => editMember(d.users[+b.dataset.m]); });
+    document.querySelectorAll('[data-pw]').forEach(b => { b.onclick = () => resetPassword(d.users[+b.dataset.pw]); });
+  }
+  async function editMember(u) {
+    const d = S.cache.members;
+    const isNew = !u;
+    u = u || { no: '', name: '', email: '', workdays: '月火水木金', contract: '', alert: '', places: [], active: true };
+    const html = `<div class="form">
+      <label>社員番号<input id="fNo" value="${esc(u.no)}"></label>
+      <label>氏名<input id="fName" value="${esc(u.name)}"></label>
+      <label class="full">メールアドレス（ログインID）<input id="fMail" type="email" value="${esc(u.email)}"></label>
+      <label class="full">勤務曜日<span class="checks">${'月火水木金土日'.split('').map(c => `<label><input type="checkbox" class="fWd" value="${c}"${u.workdays.indexOf(c) >= 0 ? ' checked' : ''}>${c}</label>`).join('')}</span></label>
+      <label>契約時間（空欄＝${esc(d.defaults.contract)}）<input id="fCon" value="${esc(u.contract)}" placeholder="8 / 7.5 / 7:30"></label>
+      <label>アラート時刻（空欄＝${esc(d.defaults.alert)}）<input id="fAlert" value="${esc(u.alert)}" placeholder="10:00 / なし"></label>
+      <label class="full">勤務地${d.remoteLabel ? `（「${esc(d.remoteLabel)}」は全員選べます）` : ''}<span class="checks">${d.locations.map(p => `<label><input type="checkbox" class="fPl" value="${esc(p)}"${u.places.indexOf(p) >= 0 ? ' checked' : ''}>${esc(p)}</label>`).join('') || '<span class="hint">勤務地が登録されていません（「勤務地・休業日」で追加）</span>'}</span></label>
+      ${isNew ? `<label class="full">初期パスワード（${d.defaults.minPassword}文字以上）<input id="fPw" type="text" autocomplete="off"></label>` : ''}
+      <label class="full"><span class="checks"><label><input type="checkbox" id="fAct"${u.active ? ' checked' : ''}>有効（チェックを外すとログインできなくなります）</label></span></label></div>`;
+    const done = await dialog(isNew ? 'メンバーを追加' : `${u.name} さんを編集`, html, [{ label: '閉じる' }, { label: '保存', cls: 'primary', run: async () => {
+      S.cache.members = await api('adminMemberSave', { member: { row: u.row || 0, no: fv('fNo'), name: fv('fName'), email: fv('fMail'),
+        workdays: [...document.querySelectorAll('.fWd:checked')].map(x => x.value).join(''), contract: fv('fCon'), alert: fv('fAlert'),
+        places: [...document.querySelectorAll('.fPl:checked')].map(x => x.value), active: $('fAct').checked, password: isNew ? fv('fPw') : '' } });
+      toast('メンバーを保存しました。'); return true; } }]);
+    if (done) go('members');
+  }
+  async function resetPassword(u) {
+    await dialog(`${u.name} さんのパスワード`, `<p class="hint">新しいパスワードを本人に伝えてください。本人は報告ページの「パスワード変更」で変えられます。</p>
+      <div class="form"><label class="full">新しいパスワード（${S.cache.members.defaults.minPassword}文字以上）<input id="fPw" type="text" autocomplete="off"></label></div>`,
+      [{ label: '閉じる' }, { label: '設定する', cls: 'primary', run: async () => { await api('adminMemberPassword', { email: u.email, password: fv('fPw') }); toast('パスワードを設定しました。'); return true; } }]);
+    go('members');
+  }
+
+  /* ========== 表の編集（汎用） ========== */
+  async function tableCard(name, title, hint, opts) {
+    opts = opts || {};
+    const d = await api('adminTable', { name: name });
+    S.cache['t_' + name] = d;
+    const vis = d.cols.map((c, j) => ({ c: c, j: j })).filter(x => !x.c.hidden);
+    const rows = d.rows.filter(r => !opts.filter || opts.filter(r, d));
+    const show = (c, v) => (c.type === 'num' && typeof v === 'number' ? v.toLocaleString('ja-JP', { maximumFractionDigits: 6 }) : v);
+    return `<section class="card" id="tc_${name}"><div class="bar"><h2 style="margin:0">${esc(title)}</h2><span class="grow"></span>${opts.extra || ''}<button class="btn primary" data-tadd="${name}">行を追加</button></div>
+      ${hint ? `<p class="hint">${hint}</p>` : ''}
+      <div class="tablewrap"><table><thead><tr>${vis.map(x => `<th class="${x.c.type === 'num' ? 'num' : ''}">${esc(x.c.name)}${x.c.formula ? ' <span class="fx">(自動)</span>' : ''}</th>`).join('')}<th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr>${vis.map(x => `<td class="${x.c.type === 'num' ? 'num' : ''}${x.c.formula ? ' fx' : ''}">${esc(show(x.c, r.cells[x.j]))}</td>`).join('')}
+        <td><button class="btn sm" data-tedit="${name}" data-row="${r.row}">編集</button></td></tr>`).join('') || `<tr><td colspan="${vis.length + 1}" class="empty">行がありません。</td></tr>`}
+      </tbody></table></div></section>`;
+  }
+  function bindTables(after) {
+    document.querySelectorAll('[data-tadd]').forEach(b => { b.onclick = () => editTableRow(b.dataset.tadd, null, after); });
+    document.querySelectorAll('[data-tedit]').forEach(b => { b.onclick = () => editTableRow(b.dataset.tedit, +b.dataset.row, after); });
+  }
+  async function editTableRow(name, row, after) {
+    const d = S.cache['t_' + name];
+    const r = row ? d.rows.find(x => x.row === row) : null;
+    const inputType = t => (t === 'month' ? 'month' : t === 'date' || t === 'datestr' ? 'date' : 'text');
+    const defaults = (S.cache.tableDefaults && S.cache.tableDefaults[name]) || {};
+    const html = `<div class="form">${d.cols.map((c, j) => {
+      if (c.hidden) return '';
+      const v = r ? r.cells[j] : (defaults[c.name] != null ? defaults[c.name] : '');
+      if (c.formula) return `<label>${esc(c.name)}（自動）<input class="ro" value="${esc(v)}" readonly tabindex="-1"></label>`;
+      return `<label>${esc(c.name)}<input data-col="${esc(c.name)}" type="${inputType(c.type)}" value="${esc(v)}"${c.type === 'num' ? ' inputmode="decimal"' : ''}></label>`;
+    }).join('')}</div><p class="hint">「（自動）」の項目は、ほかの項目から自動で計算・表示されます。</p>`;
+    const values = () => { const o = {}; document.querySelectorAll('[data-col]').forEach(i => { o[i.dataset.col] = i.value; }); return o; };
+    const keyValue = r && d.key >= 0 ? r.cells[d.key] : null;
+    const actions = [{ label: '閉じる' }];
+    if (r) actions.push({ label: '行を削除', cls: 'danger', run: async () => {
+      if (!window.confirm('この行を削除します。よろしいですか？')) return false;
+      S.cache['t_' + name] = await api('adminTableDelete', { name: name, row: row, keyValue: keyValue }); toast('削除しました。'); return true; } });
+    actions.push({ label: '保存', cls: 'primary', run: async () => {
+      S.cache['t_' + name] = r ? await api('adminTableSave', { name: name, row: row, keyValue: keyValue, values: values() })
+        : await api('adminTableAdd', { name: name, values: values() });
+      toast('保存しました。'); return true; } });
+    const done = await dialog(`${d.sheet}：${r ? row + '行目を編集' : '行を追加'}`, html, actions);
+    if (done) (after || (() => go(S.page)))();
+  }
+
+  /* ========== 勤務地・休業日 ========== */
+  async function renderLocations() {
+    const a = await tableCard('locations', '勤務地', '出勤の位置確認に使います。緯度・経度はGoogleマップで場所を右クリックすると表示される数字です。半径(m)が空欄なら150m。');
+    const b = await tableCard('closed', '休業日', 'ここに書いた日は、未登録アラートを送りません（祝日は自動で除外）。');
+    $('page').innerHTML = a + b;
+    bindTables();
+  }
+
+  /* ========== アラート ========== */
+  async function renderAlerts() {
+    const d = await api('adminAlerts');
+    $('page').innerHTML = card('今日のアラート状況', `<div class="bar"><span class="hint" style="margin:0">${d.skip ? `今日は${esc(d.skip)}のため送信しません。` : '各メンバーのアラート時刻（シフトがある日は開始15分後）に、未登録の人へ自動でメールします。'}</span><span class="grow"></span>
+      <button class="btn primary" id="alSend">未登録者に今すぐ送信</button></div>
+      <div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th>アラート時刻</th><th>状況</th></tr></thead><tbody>
+      ${d.rows.map(r => `<tr><td>${esc(r.no)}</td><td>${esc(r.name)}</td><td>${esc(r.alert)}</td><td>${esc(r.status)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">対象者がいません。</td></tr>'}</tbody></table></div>`)
+      + card('送信履歴（最新50件）', `<div class="tablewrap"><table><thead><tr><th>送信日時</th><th>対象日</th><th>メール</th><th>氏名</th><th>アラート時刻</th><th>結果</th></tr></thead><tbody>
+      ${d.history.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6" class="empty">履歴はありません。</td></tr>'}</tbody></table></div>`);
+    $('alSend').onclick = async () => {
+      if (!(await confirmBox('アラートの送信', '今日まだアラートを送っていない未登録者に、時刻に関係なく今すぐ送信します。', '送信する'))) return;
+      try { const r = await api('adminAlertsSend', {}, '送信しています…'); toast(`${r.sent}件送信しました。`); go('alerts'); } catch (e) { fail(e); }
+    };
+  }
+
+  /* ========== 稼働実績（請求用） ========== */
+  async function renderBilling() {
+    const ym = S.cache.billYm || prevMonth();
+    S.cache.tableDefaults = { actuals: { '対象年月': ym } };
+    const t = await tableCard('actuals', `${ym.slice(0, 4)}年${+ym.slice(5)}月の稼働実績`,
+      '帳票（請求書・見積書・報告書）の元データです。備考・発注書番号・発注番号・途中入退場の日付はここで入力します。金額の列は自動計算です。',
+      { filter: (r, d) => { const j = d.cols.findIndex(c => c.name.indexOf('対象年月') === 0); return r.cells[j] === ym; } });
+    $('page').innerHTML = card('勤怠から作成', `<div class="bar">${monthSelect('billYm', ym)}<button class="btn" id="billPrev">集計して確認</button><span class="grow"></span></div>
+      <p class="hint">稼働記録から、稼働時間（実働−残業）・残業時間・交通費を社員番号ごとに集計し、下の稼働実績に書き込みます。請求書を発行済みの人は変更しません。</p>
+      <div id="billOut"></div>`) + t;
+    $('billYm').onchange = e => { S.cache.billYm = e.target.value; go('billing'); };
+    bindTables(() => go('billing'));
+    $('billPrev').onclick = async () => {
+      try {
+        const p = await api('adminBillingPreview', { ym: ym }, '集計しています…');
+        const writable = p.items.filter(x => !x.issued).length;
+        $('billOut').innerHTML = msgList(p.warns) + `<div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th class="num">出勤日数</th><th class="num">稼働時間(h)</th><th class="num">残業時間(h)</th><th class="num">交通費</th><th>書き込み</th></tr></thead><tbody>
+          ${p.items.map(x => `<tr><td>${esc(x.no)}</td><td>${esc(x.name)}</td><td class="num">${x.days}</td><td class="num">${x.workH.toFixed(2)}</td><td class="num">${x.overH.toFixed(2)}</td>
+            <td class="num">${x.keepYen ? '入力済みの値を残す' : yen(x.yen) + '円'}</td><td>${x.issued ? '<span class="tag t-mute">発行済みのため変更しない</span>' : x.isNew ? '<span class="tag t-info">新規</span>' : '<span class="tag t-ok">更新</span>'}</td></tr>`).join('')
+            || '<tr><td colspan="7" class="empty">対象の稼働記録がありません。</td></tr>'}</tbody></table></div>
+          ${writable ? `<div class="row"><button class="btn primary" id="billCommit">${writable}名分を稼働実績に書き込む</button></div>` : ''}`;
+        if (writable) $('billCommit').onclick = async () => {
+          try { const r = await api('adminBillingCommit', { ym: ym }, '書き込んでいます…'); toast(`${r.written}名分を書き込みました。`); go('billing'); } catch (e) { fail(e); }
+        };
+      } catch (e) { fail(e); }
+    };
+  }
+
+  /* ========== 帳票の発行 ========== */
+  async function renderDocs() {
+    const ym = S.cache.docYm || prevMonth();
+    const d = await api('adminDocs', { ym: ym });
+    drawDocs(d);
+  }
+  function drawDocs(d) {
+    $('page').innerHTML = card('', `<div class="bar">${monthSelect('docYm', d.ym)}<span class="grow"></span>
+      ${d.kinds.map(k => `<button class="btn${k.key === 'INV' ? ' primary' : ''}" data-all="${k.key}">${esc(k.name)}を一括発行</button>`).join('')}</div>
+      <p class="hint">「稼働実績」にある人が対象です。発行すると、PDFをGoogleドライブに保存し、履歴シートに記録します。一括発行は発行済みの人を飛ばします。作業完了報告書には、稼働実績の「発注番号」が必要です。</p>
+      <div class="tablewrap"><table><thead><tr><th>スタッフ番号</th><th>氏名</th><th class="num">合計（税込）</th><th>発注番号</th>${d.kinds.map(k => `<th>${esc(k.name)}</th>`).join('')}</tr></thead><tbody>
+      ${d.rows.map((r, i) => `<tr><td>${esc(r.staffNo)}</td><td>${esc(r.name)}</td><td class="num">${esc(r.total)}</td><td>${esc(r.order) || '<span class="tag t-warn">未入力</span>'}</td>
+        ${d.kinds.map(k => { const x = r.docs[k.key]; return `<td>${x ? `<span class="tag t-ok">発行済み ${esc(x.date.slice(5))}</span> ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">PDF</a>` : ''} <button class="btn sm" data-iss="${i}" data-k="${k.key}" data-re="1">再発行</button>`
+          : `<button class="btn sm primary" data-iss="${i}" data-k="${k.key}">発行</button>`}</td>`; }).join('')}</tr>`).join('')
+        || `<tr><td colspan="${4 + d.kinds.length}" class="empty">この月の稼働実績がありません（「稼働実績（請求用）」で作成してください）。</td></tr>`}
+      </tbody></table></div>`);
+    $('docYm').onchange = e => { S.cache.docYm = e.target.value; go('docs'); };
+    const kindName = k => d.kinds.find(x => x.key === k).name;
+    document.querySelectorAll('[data-iss]').forEach(b => { b.onclick = async () => {
+      const r = d.rows[+b.dataset.iss]; const k = b.dataset.k; const re = !!b.dataset.re;
+      if (re && !(await confirmBox('再発行', `${r.name} さんの${kindName(k)}（${d.ym}）を再発行します。同じ番号でPDFを作り直し、同じ名前の古いPDFはゴミ箱に移します。`, '再発行する'))) return;
+      try { const res = await api('adminDocIssue', { doc: k, ym: d.ym, staffNo: r.staffNo, reissue: re }, `${kindName(k)}を発行しています…`);
+        drawDocs(res.docs); toast(res.message); } catch (e) { fail(e); }
+    }; });
+    document.querySelectorAll('[data-all]').forEach(b => { b.onclick = async () => {
+      const k = b.dataset.all;
+      if (!(await confirmBox('一括発行', `${d.ym} の${kindName(k)}を、まだ発行していない人の分だけまとめて発行します。人数が多いと数分かかります。`, '発行する'))) return;
+      try {
+        const r = await api('adminDocIssueAll', { doc: k, ym: d.ym }, `${kindName(k)}を一括発行しています（数分かかることがあります）…`);
+        drawDocs(r.docs);
+        await dialog(`${kindName(k)} 一括発行の結果`, `<p><b>発行：${r.ok.length}件</b>　スキップ（発行済み）：${r.skip.length}件</p>${msgList(r.ok, 'ok')}${r.err.length ? '<p><b>発行できなかったもの</b></p>' + msgList(r.err, 'err') : ''}
+          ${r.left.length ? `<p class="error">時間切れで未処理：${esc(r.left.join('、'))}。もう一度一括発行すると続きから発行します。</p>` : ''}`, [{ label: '閉じる', cls: 'primary' }]);
+      } catch (e) { fail(e); }
+    }; });
+  }
+
+  /* ========== 条件マスタ・勤務場所 ========== */
+  async function renderMaster() {
+    const a = await tableCard('master', '条件マスタ', 'スタッフごとの単価・クライアント・案件です。スタッフ番号はメンバーの社員番号と同じにしてください。クライアント番号は3桁（001など）。');
+    const b = await tableCard('workplaces', '勤務場所一覧', '見積書・作業完了報告書に載る勤務場所です（条件マスタの「勤務場所」はここから自動で引かれます）。');
+    $('page').innerHTML = a + b;
+    bindTables();
+  }
+
+  /* ========== 設定・管理者 ========== */
+  async function renderSettings() {
+    const [s, ad] = await Promise.all([api('adminSettings'), api('adminAdmins')]);
+    const setForm = !s.docsReady ? '<p class="hint">帳票のシートがまだありません。スプレッドシートのメニュー「帳票シートを移行（初回のみ）」を実行してください。</p>'
+      : `<div class="form">${s.settings.map(x => `<label class="${x.key === 'PDF保存先' ? 'full' : ''}">${esc(x.label)}<input data-set="${esc(x.key)}" value="${esc(x.value)}"${x.type === 'num' ? ' inputmode="numeric"' : ''}></label>`).join('')}
+        ${s.rate != null ? `<label>残業割増率（残業単価＝時給×割増率）<input id="setRate" inputmode="decimal" value="${esc(s.rate)}"></label>` : ''}</div>
+        <div class="row"><button class="btn primary" id="setSave">保存</button></div>`;
+    $('page').innerHTML = card('帳票の発行設定', setForm)
+      + card('管理者', `<div class="bar"><span class="hint" style="margin:0">管理者サイトにログインできる人です（稼働者のアカウントとは別）。</span><span class="grow"></span><button class="btn primary" id="adAdd">管理者を追加</button></div>
+        <div class="tablewrap"><table><thead><tr><th>氏名</th><th>メールアドレス</th><th>パスワード</th><th>状態</th><th></th></tr></thead><tbody>
+        ${ad.admins.map((a, i) => `<tr><td>${esc(a.name)}</td><td>${esc(a.email)}</td><td>${a.hasPassword ? '<span class="tag t-ok">設定済み</span>' : '<span class="tag t-warn">未設定</span>'}</td>
+          <td>${a.active ? '<span class="tag t-ok">有効</span>' : '<span class="tag t-mute">無効</span>'}</td><td><button class="btn sm" data-ad="${i}">編集</button></td></tr>`).join('')}</tbody></table></div>`);
+    if (s.docsReady) $('setSave').onclick = async () => {
+      const v = {}; document.querySelectorAll('[data-set]').forEach(i => { v[i.dataset.set] = i.value; });
+      if ($('setRate')) v.rate = $('setRate').value;
+      try { await api('adminSettingsSave', { values: v }, '保存しています…'); toast('設定を保存しました。'); go('settings'); } catch (e) { fail(e); }
+    };
+    const editAdmin = async a => {
+      const isNew = !a; a = a || { name: '', email: '', active: true };
+      const done = await dialog(isNew ? '管理者を追加' : `${a.name || a.email} を編集`, `<div class="form">
+        <label>氏名<input id="fName" value="${esc(a.name)}"></label><label>メールアドレス<input id="fMail" type="email" value="${esc(a.email)}"></label>
+        <label class="full">${isNew ? '初期パスワード（8文字以上）' : '新しいパスワード（変えるときだけ入力）'}<input id="fPw" type="text" autocomplete="off"></label>
+        <label class="full"><span class="checks"><label><input type="checkbox" id="fAct"${a.active ? ' checked' : ''}>有効</label></span></label></div>`,
+        [{ label: '閉じる' }, { label: '保存', cls: 'primary', run: async () => {
+          await api('adminAdminSave', { item: { row: a.row || 0, name: fv('fName'), email: fv('fMail'), password: fv('fPw'), active: $('fAct').checked } }); toast('管理者を保存しました。'); return true; } }]);
+      if (done) go('settings');
+    };
+    $('adAdd').onclick = () => editAdmin(null);
+    document.querySelectorAll('[data-ad]').forEach(b => { b.onclick = () => editAdmin(ad.admins[+b.dataset.ad]); });
+  }
+
+  /* ---------- イベント ---------- */
+  $('loginForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    $('loginError').textContent = ''; $('loginBtn').disabled = true;
+    try {
+      const r = await post('adminLogin', { email: $('loginEmail').value, password: $('loginPass').value });
+      store.set(r.token); $('loginPass').value = '';
+      await boot();
+    } catch (e) { $('loginError').textContent = msg(e); }
+    finally { $('loginBtn').disabled = false; }
+  });
+  $('logoutBtn').onclick = async () => { try { await post('adminLogout', { token: store.get() }); } catch (e) {} showLogin('ログアウトしました。'); };
+  $('pwBtn').onclick = () => dialog('パスワード変更', `<div class="form">
+      <label class="full">現在のパスワード<input type="password" id="fCur" autocomplete="current-password"></label>
+      <label class="full">新しいパスワード（8文字以上）<input type="password" id="fNew" autocomplete="new-password"></label>
+      <label class="full">新しいパスワード（確認）<input type="password" id="fNew2" autocomplete="new-password"></label></div>`,
+    [{ label: '閉じる' }, { label: '変更する', cls: 'primary', run: async () => {
+      if (fv('fNew') !== fv('fNew2')) throw new Error('確認用のパスワードが一致しません。');
+      await api('adminChangePassword', { current: fv('fCur'), next: fv('fNew') }); toast('パスワードを変更しました。'); return true; } }]);
+  $('dlgForm').addEventListener('submit', e => e.preventDefault()); // Enterでダイアログが閉じないように
+  $('nav').addEventListener('click', e => { const a = e.target.closest('[data-page]'); if (!a) return; e.preventDefault(); go(a.dataset.page); if (a.dataset.page === 'dash') refreshPending(); });
+  $('mobileNav').onchange = e => go(e.target.value);
+  window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (S.boot && id !== S.page) go(id); });
+
+  if (store.get()) boot().catch(e => { if (!e.handled) showLogin(msg(e)); });
+  else showLogin();
+})();
+</script>
+</body>
+</html>
