@@ -132,6 +132,8 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
   font-size:.875rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:min(92vw,560px);white-space:pre-line;z-index:50}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .envbar{background:var(--shu);color:#fff;text-align:center;font-weight:700;font-size:.8125rem;padding:4px;border-radius:8px;margin-bottom:12px}
+.kinds{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8125rem}
+.kinds label{display:flex;align-items:center;gap:5px}
 .busy{position:fixed;inset:0;background:rgba(238,241,239,.55);display:flex;align-items:center;justify-content:center;z-index:40;font-weight:700}
 .busy span{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:12px 18px}
 </style>
@@ -293,6 +295,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     { id: 'locations', name: '勤務地・休業日', render: renderLocations },
     { id: 'alerts', name: 'アラート', render: renderAlerts },
     { g: '請求・帳票' },
+    { id: 'bulk', name: 'まとめて発行（5種類）', render: renderBulk },
     { id: 'transport', name: '交通費申告', render: renderTransportAdmin },
     { id: 'billing', name: '稼働実績（請求用）', render: renderBilling },
     { id: 'docs', name: '帳票の発行', render: renderDocs },
@@ -806,6 +809,71 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
         await dialog('次月見積書 発行の結果', `<p><b>発行：${r.ok.length}件</b>　スキップ（発行済み）：${r.skip.length}件</p>${msgList(r.ok, 'ok')}${r.err.length ? msgList(r.err, 'err') : ''}${r.left.length ? `<p class="error">時間切れで未処理：${esc(r.left.join('、'))}。もう一度押すと続きから発行します。</p>` : ''}`, [{ label: '閉じる', cls: 'primary' }]);
       } catch (e) { fail(e); }
     };
+  }
+
+  /* ========== まとめて発行（5種類） ========== */
+  function addMonths(ym, n) { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1)); return d.toISOString().slice(0, 7); }
+  async function renderBulk() {
+    const ym = S.cache.bkYm || prevMonth();
+    const nextYm = S.cache.bkNext || addMonths(ym, 2);
+    drawBulk(await api('adminIssueOverview', { ym: ym, nextYm: nextYm }));
+  }
+  function bulkKinds() { return [...document.querySelectorAll('.bkKind:checked')].map(x => x.value); }
+  function drawBulk(d) {
+    S.cache.bulk = d;
+    const sel = S.cache.bkKinds || d.kinds.map(k => k.key);
+    const cell = x => !x ? '<span class="fx">—</span>'
+      : x.state === 'issued' ? `<span class="tag t-ok">発行済み</span>${x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">PDF</a>` : ''}`
+      : x.state === 'warn' ? `<span class="tag t-warn">${esc(x.label)}</span>`
+      : `<span class="tag t-info">未発行</span>${x.label ? ` <span class="fx">${esc(x.label)}</span>` : ''}`;
+    const todo = p => sel.some(k => p.docs[k] && p.docs[k].state === 'ready');
+    const n = d.people.filter(todo).length;
+    $('page').innerHTML = card('', `<div class="bar">
+        <label class="hint" style="margin:0">作業月 ${monthSelect('bkYm', d.ym)}</label>
+        <label class="hint" style="margin:0">次月見積の対象月 ${monthSelect('bkNext', d.nextYm)}</label><span class="grow"></span>
+        <button class="btn primary" id="bkAll"${n ? '' : ' disabled'}>全員分をまとめて発行（${n}人）</button></div>
+      <div class="kinds" style="margin-bottom:8px">発行する書類：${d.kinds.map(k => `<label><input type="checkbox" class="bkKind" value="${k.key}"${sel.indexOf(k.key) >= 0 ? ' checked' : ''}>${esc(k.name)}</label>`).join('')}</div>
+      <p class="hint">請求書・見積書（確定）・作業完了報告書・交通費明細書は作業月の分、次月見積書は「次月見積の対象月」の分を発行します。発行済みの書類は飛ばします（作り直すときは各ページの「再発行」）。全員分は1人ずつ順番に発行するので、画面を閉じずにお待ちください。</p>
+      ${!d.ready.TRANS || !d.ready.NEXT ? msgList(['交通費明細書・次月見積書のシートがまだありません。「設定・管理者・初期設定」で「次月見積書・交通費の初期設定」を実行してください。']) : ''}
+      <div class="tablewrap"><table><thead><tr><th>スタッフ番号</th><th>氏名</th>${d.kinds.map(k => `<th>${esc(k.name)}</th>`).join('')}<th></th></tr></thead><tbody>
+      ${d.people.map((p, i) => `<tr><td>${esc(p.staffNo)}</td><td>${esc(p.name)}</td>${d.kinds.map(k => `<td>${cell(p.docs[k.key])}</td>`).join('')}
+        <td><button class="btn sm${todo(p) ? ' primary' : ''}" data-bk="${i}"${todo(p) ? '' : ' disabled'}>この人をまとめて発行</button></td></tr>`).join('')
+        || `<tr><td colspan="${d.kinds.length + 3}" class="empty">対象の人がいません（稼働実績・交通費申告・条件マスタを確認してください）。</td></tr>`}
+      </tbody></table></div>`);
+    $('bkYm').onchange = e => { S.cache.bkYm = e.target.value; S.cache.bkNext = addMonths(e.target.value, 2); go('bulk'); };
+    $('bkNext').onchange = e => { S.cache.bkNext = e.target.value; go('bulk'); };
+    document.querySelectorAll('.bkKind').forEach(c => { c.onchange = () => { S.cache.bkKinds = bulkKinds(); drawBulk(d); }; });
+    document.querySelectorAll('[data-bk]').forEach(b => { b.onclick = () => runBulk([d.people[+b.dataset.bk]]); });
+    $('bkAll').onclick = () => runBulk(d.people.filter(todo));
+  }
+  async function runBulk(list) {
+    const d = S.cache.bulk;
+    const kinds = bulkKinds();
+    if (!kinds.length) { toast('発行する書類を選んでください。'); return; }
+    const names = d.kinds.filter(k => kinds.indexOf(k.key) >= 0).map(k => k.name).join('・');
+    const who = list.length === 1 ? `${list[0].name} さん` : `${list.length}人`;
+    if (!(await confirmBox('まとめて発行', `${who}の ${names} を、まだ発行していない分だけ発行します。\n作業月：${d.ym}　次月見積：${d.nextYm}${list.length > 3 ? '\n人数が多いと数分かかります。画面を閉じないでください。' : ''}`, '発行する'))) return;
+    const lines = [];
+    let ok = 0, err = 0, stopped = '';
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      try {
+        const r = await api('adminIssuePerson', { ym: d.ym, nextYm: d.nextYm, staffNo: p.staffNo || p.key, kinds: kinds }, `発行しています（${i + 1}/${list.length}人目：${p.name}）…`);
+        r.results.forEach(x => {
+          if (x.status === 'ok') ok++;
+          if (x.status === 'err') err++;
+          if (x.status === 'ok' || x.status === 'err') lines.push(`${x.status === 'ok' ? '○' : '×'} ${p.name}／${x.name}：${x.msg.split('\n')[0]}`);
+        });
+      } catch (e) {
+        if (e.handled) return;
+        stopped = `${p.name} さんの途中で止まりました：${msg(e)}（もう一度押すと、発行済みを飛ばして続きから発行します）`;
+        break;
+      }
+    }
+    await dialog('まとめて発行の結果', `<p><b>発行：${ok}件</b>${err ? `　<span class="error">発行できなかったもの：${err}件</span>` : ''}</p>
+      ${lines.length ? `<div class="tablewrap" style="max-height:50vh"><ul style="margin:8px 0;padding:0 14px 0 28px">${lines.map(t => `<li${t[0] === '×' ? ' class="error"' : ''}>${esc(t)}</li>`).join('')}</ul></div>` : '<p class="hint">発行する書類はありませんでした。</p>'}
+      ${stopped ? `<p class="error">${esc(stopped)}</p>` : ''}`, [{ label: '閉じる', cls: 'primary' }]);
+    go('bulk');
   }
 
   /* ========== 条件マスタ・勤務場所 ========== */
