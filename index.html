@@ -230,6 +230,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
   function dialog(title, html, actions) {
     return new Promise(resolve => {
       $('dlgTitle').textContent = title;
+      $('dlgBody').oninput = null; $('dlgBody').onclick = null; $('dlg').style.width = '';
       $('dlgBody').innerHTML = html;
       $('dlgError').textContent = '';
       $('dlgActions').innerHTML = '';
@@ -290,8 +291,10 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     { id: 'locations', name: '勤務地・休業日', render: renderLocations },
     { id: 'alerts', name: 'アラート', render: renderAlerts },
     { g: '請求・帳票' },
+    { id: 'transport', name: '交通費申告', render: renderTransportAdmin },
     { id: 'billing', name: '稼働実績（請求用）', render: renderBilling },
     { id: 'docs', name: '帳票の発行', render: renderDocs },
+    { id: 'nextest', name: '次月見積書', render: renderNextEst },
     { id: 'master', name: '条件マスタ・勤務場所', render: renderMaster },
     { id: 'settings', name: '発行の設定・管理者', render: renderSettings },
   ];
@@ -362,19 +365,18 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     const tone = { '出勤': 't-ok', '遅刻': 't-warn', '欠勤': 't-ng', '退勤': 't-info', '早退': 't-info' };
     const tw = list.reduce((t, r) => t + (Number(r.workMin) || 0), 0);
     const to = list.reduce((t, r) => t + (Number(r.overtime) || 0), 0);
-    const ty = list.reduce((t, r) => t + (Number(r.transportYen) || 0), 0);
     $('page').innerHTML = card('', `
       <div class="bar">${monthSelect('recYm', ym)}
         <select id="recWho"><option value="">全員</option>${d.users.map(u => `<option value="${esc(u.email)}"${u.email === who ? ' selected' : ''}>${esc((u.no ? u.no + ' ' : '') + u.name)}${u.active ? '' : '（無効）'}</option>`).join('')}</select>
         <span class="grow"></span><button class="btn primary" id="recAdd">記録を追加</button></div>
-      <p class="hint">実働 ${hm(tw)}　残業 ${hm(to)}　交通費 ${yen(ty)}円　（${list.length}件）。行の「修正」から、時刻・区分・交通費を直接直せます（変更は確定ログに残ります）。</p>
-      <div class="tablewrap"><table><thead><tr><th>日付</th><th>氏名</th><th>区分</th><th>勤務場所</th><th>出勤</th><th>退勤</th><th class="num">休憩</th><th class="num">実働</th><th class="num">残業</th><th class="num">交通費</th><th>備考</th><th></th></tr></thead><tbody>
+      <p class="hint">実働 ${hm(tw)}　残業 ${hm(to)}　（${list.length}件）。行の「修正」から、時刻・区分・交通費を直接直せます（変更は確定ログに残ります）。</p>
+      <div class="tablewrap"><table><thead><tr><th>日付</th><th>氏名</th><th>区分</th><th>勤務場所</th><th>出勤</th><th>退勤</th><th class="num">休憩</th><th class="num">実働</th><th class="num">残業</th><th>備考</th><th></th></tr></thead><tbody>
       ${list.map((r, i) => `<tr><td>${md(r.date)}（${wd(r.date)}）</td><td>${esc(r.name)}</td>
         <td>${[r.inKind, r.outKind].filter(Boolean).map(k => `<span class="tag ${tone[k] || 't-mute'}">${esc(k)}</span>`).join(' ')}${r.inKind && r.inKind !== '欠勤' && !r.outKind ? ' <span class="tag t-ng">退勤なし</span>' : ''}</td>
         <td>${esc(r.place)}</td><td>${esc(r.start)}</td><td>${esc(r.end)}</td><td class="num">${r.outKind ? esc(r.breakMin) + '分' : ''}</td>
-        <td class="num">${hm(r.workMin)}</td><td class="num">${r.overtime ? hm(r.overtime) : ''}</td><td class="num">${yen(r.transportYen)}</td>
-        <td class="wrap">${esc([r.inNote, r.outNote, r.transport].filter(Boolean).join('／'))}</td>
-        <td><button class="btn sm" data-edit="${i}">修正</button></td></tr>`).join('') || '<tr><td colspan="12" class="empty">この月の記録はありません。</td></tr>'}
+        <td class="num">${hm(r.workMin)}</td><td class="num">${r.overtime ? hm(r.overtime) : ''}</td>
+        <td class="wrap">${esc([r.inNote, r.outNote].filter(Boolean).join('／'))}</td>
+        <td><button class="btn sm" data-edit="${i}">修正</button></td></tr>`).join('') || '<tr><td colspan="11" class="empty">この月の記録はありません。</td></tr>'}
       </tbody></table></div>`);
     $('recYm').onchange = e => { S.ym = e.target.value; go('records'); };
     $('recWho').onchange = e => { S.cache.recWho = e.target.value; go('records'); };
@@ -397,11 +399,9 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
       <label>退勤時刻<select id="fEnd">${timeOptions(r.end, '（まだ）')}</select></label>
       <label>退勤区分<select id="fOut">${['退勤', '早退'].map(k => `<option${k === r.outKind ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
       <label>休憩<select id="fBreak">${breakOptions(r.outKind ? r.breakMin : d.defaultBreak)}</select></label>
-      <label>交通費（円）<input id="fYen" inputmode="numeric" value="${esc(r.transportYen)}"></label>
-      <label>交通費の内訳<input id="fTrans" value="${esc(r.transport)}"></label>
       <label class="full">出勤の理由・備考<input id="fInNote" value="${esc(r.inNote)}"></label>
       <label class="full">退勤の理由・備考<input id="fOutNote" value="${esc(r.outNote)}"></label></div>
-      <p class="hint">欠勤にすると、時刻と交通費は消えます。保存すると備考に「管理者修正」と記録されます。</p>`;
+      <p class="hint">欠勤にすると、時刻は消えます。保存すると備考に「管理者修正」と記録されます。交通費は「交通費申告」で扱います。</p>`;
     const actions = [{ label: '閉じる' }];
     if (!isNew) actions.push({ label: '記録を削除', cls: 'danger', run: async () => {
       if (!window.confirm(`${r.name} さんの ${md(r.date)} の記録を削除します。よろしいですか？`)) return false;
@@ -409,7 +409,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     actions.push({ label: '保存', cls: 'primary', run: async () => {
       await api('adminRecordSave', { email: fv('fWho'), date: fv('fDate'), entry: {
         inKind: fv('fIn'), place: fv('fPlace'), start: fv('fStart'), end: fv('fEnd'), outKind: fv('fOut'), breakMin: Number(fv('fBreak')),
-        transportYen: fv('fYen'), transport: fv('fTrans'), inNote: fv('fInNote'), outNote: fv('fOutNote') } });
+        transportYen: r.transportYen, transport: r.transport, inNote: fv('fInNote'), outNote: fv('fOutNote') } });
       toast('記録を保存しました。'); return true; } });
     const done = await dialog(isNew ? '記録を追加' : `${r.name} さん ${md(r.date)}（${wd(r.date)}）`, html, actions);
     if (done) go('records');
@@ -495,7 +495,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     if (email) {
       const d = await api('adminSummary', { email: email, ym: ym });
       const t = d.totals;
-      body = `<p class="hint">出勤 ${t.days}日　予定 ${hm(t.plan)}　実働 ${hm(t.work)}　残業 ${hm(t.over)}　休憩 ${hm(t.brk)}　交通費 ${yen(t.yen)}円　遅刻 ${t.late}回　早退 ${t.early}回　欠勤 ${t.absent}日</p>
+      body = `<p class="hint">出勤 ${t.days}日　予定 ${hm(t.plan)}　実働 ${hm(t.work)}　残業 ${hm(t.over)}　休憩 ${hm(t.brk)}　遅刻 ${t.late}回　早退 ${t.early}回　欠勤 ${t.absent}日</p>
         <div class="tablewrap"><table><thead><tr>${d.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>
         ${d.rows.map(r => `<tr>${r.map((v, j) => `<td${j === r.length - 1 ? ' class="wrap"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}
         <tr>${d.total.map(v => `<td><b>${esc(v)}</b></td>`).join('')}</tr></tbody></table></div>`;
@@ -634,10 +634,10 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     const ym = S.cache.billYm || prevMonth();
     S.cache.tableDefaults = { actuals: { '対象年月': ym } };
     const t = await tableCard('actuals', `${ym.slice(0, 4)}年${+ym.slice(5)}月の稼働実績`,
-      '帳票（請求書・見積書・報告書）の元データです。備考・発注書番号・発注番号・途中入退場の日付はここで入力します。金額の列は自動計算です。',
+      '帳票（請求書・見積書・報告書）の元データです。交通費は「交通費申告」の総合計（税込）÷1.1（1円未満切り捨て）の税抜額です。備考・発注書番号・発注番号・途中入退場の日付はここで入力します。金額の列は自動計算です。',
       { filter: (r, d) => { const j = d.cols.findIndex(c => c.name.indexOf('対象年月') === 0); return r.cells[j] === ym; } });
     $('page').innerHTML = card('勤怠から作成', `<div class="bar">${monthSelect('billYm', ym)}<button class="btn" id="billPrev">集計して確認</button><span class="grow"></span></div>
-      <p class="hint">稼働記録から、稼働時間（実働−残業）・残業時間・交通費を社員番号ごとに集計し、下の稼働実績に書き込みます。請求書を発行済みの人は変更しません。</p>
+      <p class="hint">稼働記録と交通費申告から、稼働時間（実働−残業）・残業時間・交通費（税抜）を社員番号ごとに集計し、下の稼働実績に書き込みます。請求書を発行済みの人は変更しません。</p>
       <div id="billOut"></div>`) + t;
     $('billYm').onchange = e => { S.cache.billYm = e.target.value; go('billing'); };
     bindTables(() => go('billing'));
@@ -645,10 +645,10 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
       try {
         const p = await api('adminBillingPreview', { ym: ym }, '集計しています…');
         const writable = p.items.filter(x => !x.issued).length;
-        $('billOut').innerHTML = msgList(p.warns) + `<div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th class="num">出勤日数</th><th class="num">稼働時間(h)</th><th class="num">残業時間(h)</th><th class="num">交通費</th><th>書き込み</th></tr></thead><tbody>
+        $('billOut').innerHTML = msgList(p.warns) + `<div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th class="num">出勤日数</th><th class="num">稼働時間(h)</th><th class="num">残業時間(h)</th><th class="num">交通費（税抜）</th><th class="num">申告額（税込）</th><th>書き込み</th></tr></thead><tbody>
           ${p.items.map(x => `<tr><td>${esc(x.no)}</td><td>${esc(x.name)}</td><td class="num">${x.days}</td><td class="num">${x.workH.toFixed(2)}</td><td class="num">${x.overH.toFixed(2)}</td>
-            <td class="num">${x.keepYen ? '入力済みの値を残す' : yen(x.yen) + '円'}</td><td>${x.issued ? '<span class="tag t-mute">発行済みのため変更しない</span>' : x.isNew ? '<span class="tag t-info">新規</span>' : '<span class="tag t-ok">更新</span>'}</td></tr>`).join('')
-            || '<tr><td colspan="7" class="empty">対象の稼働記録がありません。</td></tr>'}</tbody></table></div>
+            <td class="num">${x.keepYen ? '入力済みの値を残す' : yen(x.yen) + '円'}</td><td class="num">${x.yenIncl != null ? yen(x.yenIncl) + '円' : '<span class="tag t-warn">申告なし</span>'}</td><td>${x.issued ? '<span class="tag t-mute">発行済みのため変更しない</span>' : x.isNew ? '<span class="tag t-info">新規</span>' : '<span class="tag t-ok">更新</span>'}</td></tr>`).join('')
+            || '<tr><td colspan="8" class="empty">対象の稼働記録がありません。</td></tr>'}</tbody></table></div>
           ${writable ? `<div class="row"><button class="btn primary" id="billCommit">${writable}名分を稼働実績に書き込む</button></div>` : ''}`;
         if (writable) $('billCommit').onclick = async () => {
           try { const r = await api('adminBillingCommit', { ym: ym }, '書き込んでいます…'); toast(`${r.written}名分を書き込みました。`); go('billing'); } catch (e) { fail(e); }
@@ -693,9 +693,118 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     }; });
   }
 
+  /* ========== 交通費申告 ========== */
+  const yenNum = v => { const s = String(v || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，円¥￥\s]/g, ''); return /^\d+$/.test(s) ? Number(s) : 0; };
+  async function renderTransportAdmin() {
+    const ym = S.cache.trYm || prevMonth();
+    drawTransportAdmin(await api('adminTransport', { ym: ym }));
+  }
+  function drawTransportAdmin(d) {
+    S.cache.tr = d;
+    const tone = { '提出済み': 't-warn', '確認済み': 't-ok', '差戻し': 't-ng' };
+    const sum = d.rows.reduce((t, x) => t + (x.record ? x.record.total : 0), 0);
+    $('page').innerHTML = card('', `<div class="bar">${monthSelect('trYm', d.ym)}<span class="grow"></span>
+      <button class="btn primary" id="trAll"${d.templateReady ? '' : ' disabled'}>明細書を一括発行</button></div>
+      <p class="hint">稼働者が報告ページの「交通費」タブから申告します（金額は税込）。確認したら「確認済み」にしてください。請求書には税抜（÷1.1・切り捨て）で入ります。支給方法（定期／都度）は条件マスタの「交通費の支給」で人ごとに設定します。申告合計 ${yen(sum)}円（税込）。</p>
+      ${d.templateReady ? '' : msgList(['交通費明細書のシートがまだありません。スプレッドシートのメニュー「帳票」→「設定」→「次月見積書・交通費の初期設定」を実行してください。'])}
+      <div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th>支給方法</th><th>状態</th><th>定期券</th><th class="num">定期以外</th><th class="num">総合計（税込）</th><th class="num">税抜</th><th>明細書</th><th></th></tr></thead><tbody>
+      ${d.rows.map((x, i) => { const r = x.record; return `<tr><td>${esc(x.no)}</td><td>${esc(x.name)}</td><td>${esc(x.method)}</td>
+        <td>${r ? `<span class="tag ${tone[r.status] || 't-mute'}">${esc(r.status)}</span>` : '<span class="tag t-mute">未申告</span>'}</td>
+        <td class="wrap">${r ? esc([r.railRoute && `電車 ${r.railRoute} ${yen(r.railAmount)}円`, r.busRoute && `バス ${r.busRoute} ${yen(r.busAmount)}円`].filter(Boolean).join('／')) : ''}</td>
+        <td class="num">${r && r.items.length ? `${r.items.length}件 ${yen(r.itemsTotal)}円` : ''}</td>
+        <td class="num">${r ? yen(r.total) + '円' : ''}</td><td class="num">${r ? yen(r.excl) + '円' : ''}</td>
+        <td>${x.issued ? `<span class="tag t-ok">発行済み ${esc(x.issued.date.slice(5))}</span> ${x.issued.url ? `<a href="${esc(x.issued.url)}" target="_blank" rel="noopener">PDF</a>` : ''}` : ''}</td>
+        <td><button class="btn sm" data-tre="${i}">${r ? '確認・編集' : '代理入力'}</button>
+          ${r && r.status !== '差戻し' && d.templateReady ? `<button class="btn sm${x.issued ? '' : ' primary'}" data-tri="${i}">${x.issued ? '再発行' : '明細書'}</button>` : ''}</td></tr>`; }).join('')
+        || '<tr><td colspan="10" class="empty">メンバーがいません。</td></tr>'}</tbody></table></div>`);
+    $('trYm').onchange = e => { S.cache.trYm = e.target.value; go('transport'); };
+    document.querySelectorAll('[data-tre]').forEach(b => { b.onclick = () => editTransport(d.rows[+b.dataset.tre]); });
+    document.querySelectorAll('[data-tri]').forEach(b => { b.onclick = async () => {
+      const x = d.rows[+b.dataset.tri]; const re = !!x.issued;
+      if (re && !(await confirmBox('明細書の再発行', `${x.name} さんの交通費明細書（${d.ym}）を作り直します。同じ名前の古いPDFはゴミ箱に移します。`, '再発行する'))) return;
+      try { const res = await api('adminTransportIssue', { email: x.email, ym: d.ym, reissue: re }, '明細書を作成しています…'); drawTransportAdmin(res.data); toast(res.message); } catch (e) { fail(e); }
+    }; });
+    if (d.templateReady) $('trAll').onclick = async () => {
+      if (!(await confirmBox('明細書の一括発行', `${d.ym} の交通費明細書を、まだ発行していない人（差戻し中を除く）の分だけまとめて発行します。`, '発行する'))) return;
+      try {
+        const r = await api('adminTransportIssueAll', { ym: d.ym }, '明細書を一括発行しています…');
+        drawTransportAdmin(r.data);
+        await dialog('交通費明細書 一括発行の結果', `<p><b>発行：${r.ok.length}件</b>　スキップ（発行済み）：${r.skip.length}件</p>${msgList(r.ok, 'ok')}${r.err.length ? msgList(r.err, 'err') : ''}${r.left.length ? `<p class="error">時間切れで未処理：${esc(r.left.join('、'))}</p>` : ''}`, [{ label: '閉じる', cls: 'primary' }]);
+      } catch (e) { fail(e); }
+    };
+  }
+  async function editTransport(x) {
+    const d = S.cache.tr;
+    const r = x.record || { railRoute: '', railAmount: 0, busRoute: '', busAmount: 0, items: [], status: '', comment: '' };
+    const last = new Date(Date.UTC(+d.ym.slice(0, 4), +d.ym.slice(5, 7), 0)).getUTCDate();
+    const itemRow = it => `<tr><td><input type="date" class="ti-date" min="${d.ym}-01" max="${d.ym}-${pad(last)}" value="${esc(it.date || '')}"></td><td><input class="ti-route" value="${esc(it.route || '')}"></td>
+      <td><input class="ti-mode" value="${esc(it.mode || '')}" style="width:6em"></td><td><input class="ti-amt" inputmode="numeric" value="${esc(it.amount || '')}" style="width:7em"></td><td><button type="button" class="btn sm danger ti-del">×</button></td></tr>`;
+    const html = `<p class="hint">支給方法：${esc(x.method)}　稼働先：${esc(x.workplace || '—')}　金額は税込</p>
+      <div class="form"><label>電車定期の区間<input id="fRailR" value="${esc(r.railRoute)}"></label><label>金額<input id="fRailA" inputmode="numeric" value="${r.railAmount || ''}"></label>
+      <label>バス定期の区間<input id="fBusR" value="${esc(r.busRoute)}"></label><label>金額<input id="fBusA" inputmode="numeric" value="${r.busAmount || ''}"></label></div>
+      <p class="hint" style="margin-top:12px"><b>定期以外</b></p>
+      <div class="tablewrap" style="max-height:34vh"><table><thead><tr><th>日付</th><th>利用区間</th><th>交通機関</th><th>金額</th><th></th></tr></thead><tbody id="fItems">${r.items.map(itemRow).join('')}</tbody></table></div>
+      <div class="bar" style="margin-top:8px"><button type="button" class="btn sm" id="fAddItem">＋ 行を追加</button><span class="grow"></span><b id="fTotal"></b></div>
+      ${x.record ? `<div class="form"><label class="full">管理者コメント（差戻しの理由など。本人の画面に表示）<input id="fCmt" value="${esc(r.comment)}"></label></div>` : ''}`;
+    const collect = () => ({ railRoute: fv('fRailR'), railAmount: fv('fRailA'), busRoute: fv('fBusR'), busAmount: fv('fBusA'),
+      items: [...document.querySelectorAll('#fItems tr')].map(tr => ({ date: tr.querySelector('.ti-date').value, route: tr.querySelector('.ti-route').value, mode: tr.querySelector('.ti-mode').value, amount: tr.querySelector('.ti-amt').value })) });
+    const actions = [{ label: '閉じる' }];
+    if (x.record && r.status !== '差戻し') actions.push({ label: '差戻し', cls: 'danger', run: async () => {
+      S.cache.tr = await api('adminTransportStatus', { email: x.email, ym: d.ym, status: '差戻し', comment: fv('fCmt') }); toast('差し戻しました。本人にメールで知らせました。'); return true; } });
+    actions.push({ label: '保存', run: async () => { S.cache.tr = await api('adminTransportSave', { email: x.email, ym: d.ym, entry: collect(), confirm: false }); toast('保存しました。'); return true; } });
+    actions.push({ label: '保存して確認済みにする', cls: 'primary', run: async () => {
+      S.cache.tr = await api('adminTransportSave', { email: x.email, ym: d.ym, entry: collect(), confirm: true });
+      if (x.record && fv('fCmt') !== r.comment) S.cache.tr = await api('adminTransportStatus', { email: x.email, ym: d.ym, status: '確認済み', comment: fv('fCmt') });
+      toast('確認済みにしました。'); return true; } });
+    const p = dialog(`${x.name} さん ${d.ym.slice(0, 4)}年${+d.ym.slice(5)}月の交通費`, html, actions);
+    $('dlg').style.width = 'min(96vw, 780px)';
+    const total = () => { const e = collect(); $('fTotal').textContent = `総合計 ${yen(yenNum(e.railAmount) + yenNum(e.busAmount) + e.items.reduce((t, i) => t + yenNum(i.amount), 0))}円（税込）`; };
+    $('fAddItem').onclick = () => { $('fItems').insertAdjacentHTML('beforeend', itemRow({})); total(); };
+    $('fItems').onclick = e => { const b = e.target.closest('.ti-del'); if (b) { b.closest('tr').remove(); total(); } };
+    $('dlgBody').oninput = total;
+    total();
+    if (await p) drawTransportAdmin(S.cache.tr);
+  }
+
+  /* ========== 次月見積書 ========== */
+  async function renderNextEst() {
+    const ym = S.cache.neYm || nextMonth();
+    drawNextEst(await api('adminNextEst', { ym: ym }));
+  }
+  function drawNextEst(d) {
+    const w = d.workdays;
+    $('page').innerHTML = card('', `<div class="bar">${monthSelect('neYm', d.ym)}<span class="grow"></span>
+      <button class="btn primary" id="neAll"${d.ready ? '' : ' disabled'}>まとめて発行</button></div>
+      <p class="hint">見積時間＝1日の時間（条件マスタ「見積の1日時間」、空欄は7.5）× 平日日数。金額＝単価×見積時間。番号は確定版の見積書と共通で、ここで使った番号を翌月の確定版でも使います。</p>
+      <ul class="msgs"><li>${d.ym.slice(0, 4)}年${+d.ym.slice(5)}月の平日：<b>${w.days}日</b>${w.off.length ? `（除いた日：${esc(w.off.map(o => `${md(o.date)} ${o.name}`).join('、'))}）` : ''}</li>
+        ${w.calendarOk ? '' : '<li>祝日カレンダーを読めなかったため、祝日を除いていません。日数を確認してください。</li>'}
+        ${d.excluded.length ? `<li>「対象外」のため発行しない人：${esc(d.excluded.join('、'))}</li>` : ''}
+        ${d.ready ? '' : '<li>次月見積書のシートがまだありません。スプレッドシートのメニュー「帳票」→「設定」→「次月見積書・交通費の初期設定」を実行してください。</li>'}</ul>
+      <div class="tablewrap"><table><thead><tr><th>スタッフ番号</th><th>氏名</th><th>案件名</th><th class="num">単価</th><th class="num">1日</th><th class="num">見積時間</th><th class="num">稼働費（税抜）</th><th class="num">合計（税込）</th><th>発行</th></tr></thead><tbody>
+      ${d.rows.map((r, i) => `<tr><td>${esc(r.staffNo)}</td><td>${esc(r.name)}</td><td>${esc(r.project)}</td><td class="num">${yen(r.price)}</td>
+        <td class="num">${r.dayHours}h${r.dayHoursSet ? '' : ' <span class="fx">(既定)</span>'}</td><td class="num">${r.hours}h</td><td class="num">${yen(r.amount)}</td><td class="num">${yen(r.total)}</td>
+        <td>${r.issued ? `<span class="tag t-ok">${esc(r.issued.no)}</span> ${r.issued.url ? `<a href="${esc(r.issued.url)}" target="_blank" rel="noopener">PDF</a>` : ''} <button class="btn sm" data-ne="${i}" data-re="1"${d.ready ? '' : ' disabled'}>再発行</button>`
+          : `<button class="btn sm primary" data-ne="${i}"${d.ready ? '' : ' disabled'}>発行</button>`}</td></tr>`).join('')
+        || '<tr><td colspan="9" class="empty">条件マスタに対象のスタッフがいません。</td></tr>'}</tbody></table></div>`);
+    $('neYm').onchange = e => { S.cache.neYm = e.target.value; go('nextest'); };
+    document.querySelectorAll('[data-ne]').forEach(b => { b.onclick = async () => {
+      const r = d.rows[+b.dataset.ne]; const re = !!b.dataset.re;
+      if (re && !(await confirmBox('次月見積書の再発行', `${r.name} さんの${d.ym}分の見積書を、同じ番号（${r.issued.no}）で作り直します。`, '再発行する'))) return;
+      try { const res = await api('adminNextEstIssue', { ym: d.ym, staffNo: r.staffNo, reissue: re }, '見積書を作成しています…'); drawNextEst(res.data); toast(res.message); } catch (e) { fail(e); }
+    }; });
+    if (d.ready) $('neAll').onclick = async () => {
+      if (!(await confirmBox('次月見積書をまとめて発行', `${d.ym}分の次月見積書を、まだ発行していない人の分だけまとめて発行します（平日${w.days}日で計算）。人数が多いと数分かかります。`, '発行する'))) return;
+      try {
+        const r = await api('adminNextEstIssueAll', { ym: d.ym }, '見積書を発行しています（数分かかることがあります）…');
+        drawNextEst(r.data);
+        await dialog('次月見積書 発行の結果', `<p><b>発行：${r.ok.length}件</b>　スキップ（発行済み）：${r.skip.length}件</p>${msgList(r.ok, 'ok')}${r.err.length ? msgList(r.err, 'err') : ''}${r.left.length ? `<p class="error">時間切れで未処理：${esc(r.left.join('、'))}。もう一度押すと続きから発行します。</p>` : ''}`, [{ label: '閉じる', cls: 'primary' }]);
+      } catch (e) { fail(e); }
+    };
+  }
+
   /* ========== 条件マスタ・勤務場所 ========== */
   async function renderMaster() {
-    const a = await tableCard('master', '条件マスタ', 'スタッフごとの単価・クライアント・案件です。スタッフ番号はメンバーの社員番号と同じにしてください。クライアント番号は3桁（001など）。');
+    const a = await tableCard('master', '条件マスタ', 'スタッフごとの単価・クライアント・案件です。スタッフ番号はメンバーの社員番号と同じにしてください。クライアント番号は3桁（001など）。「見積の1日時間」は8時間の人だけ 8（空欄＝7.5）、「交通費の支給」は 定期 か 都度、「次月見積」は発行しない人だけ 対象外。');
     const b = await tableCard('workplaces', '勤務場所一覧', '見積書・作業完了報告書に載る勤務場所です（条件マスタの「勤務場所」はここから自動で引かれます）。');
     $('page').innerHTML = a + b;
     bindTables();
