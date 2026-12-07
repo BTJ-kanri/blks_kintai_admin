@@ -131,6 +131,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;
   font-size:.875rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:min(92vw,560px);white-space:pre-line;z-index:50}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.envbar{background:var(--shu);color:#fff;text-align:center;font-weight:700;font-size:.8125rem;padding:4px;border-radius:8px;margin-bottom:12px}
 .busy{position:fixed;inset:0;background:rgba(238,241,239,.55);display:flex;align-items:center;justify-content:center;z-index:40;font-weight:700}
 .busy span{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:12px 18px}
 </style>
@@ -155,6 +156,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     <nav class="nav" id="nav" aria-label="メニュー"></nav>
   </aside>
   <div class="main">
+    <div class="envbar" id="envBar" hidden></div>
     <select class="mobile-nav" id="mobileNav" aria-label="メニュー"></select>
     <header class="top">
       <h1 id="pageTitle"></h1>
@@ -296,7 +298,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     { id: 'docs', name: '帳票の発行', render: renderDocs },
     { id: 'nextest', name: '次月見積書', render: renderNextEst },
     { id: 'master', name: '条件マスタ・勤務場所', render: renderMaster },
-    { id: 'settings', name: '発行の設定・管理者', render: renderSettings },
+    { id: 'settings', name: '設定・管理者・初期設定', render: renderSettings },
   ];
 
   function buildNav() {
@@ -324,6 +326,10 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     S.boot = await api('adminBoot');
     $('adminName').textContent = `${S.boot.admin.name} さん`;
     $('envLabel').textContent = S.boot.appName;
+    const isTest = S.boot.appName.indexOf('テスト') >= 0;
+    $('envBar').hidden = !isTest;
+    $('envBar').textContent = 'テスト環境です（本番のスプレッドシートには反映されません）';
+    document.title = (isTest ? '【テスト】' : '') + '稼働報告 管理者';
     $('sheetLink').href = S.boot.sheetUrl;
     S.ym = S.boot.today.slice(0, 7);
     $('loginView').hidden = true; $('appView').hidden = false;
@@ -817,7 +823,12 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
       : `<div class="form">${s.settings.map(x => `<label class="${x.key === 'PDF保存先' ? 'full' : ''}">${esc(x.label)}<input data-set="${esc(x.key)}" value="${esc(x.value)}"${x.type === 'num' ? ' inputmode="numeric"' : ''}></label>`).join('')}
         ${s.rate != null ? `<label>残業割増率（残業単価＝時給×割増率）<input id="setRate" inputmode="decimal" value="${esc(s.rate)}"></label>` : ''}</div>
         <div class="row"><button class="btn primary" id="setSave">保存</button></div>`;
-    $('page').innerHTML = card('帳票の発行設定', setForm)
+    const setupCard = card('システムの初期設定', `<p class="hint" style="margin-top:0">GASのファイルを更新して新しいバージョンをデプロイしたあとに実行します。何度実行しても、入力済みのデータは消えません。</p>
+      <div class="tablewrap"><table><tbody>
+        <tr><td><b>勤怠の初期設定</b><br><span class="hint">足りないシート・列（交通費申告シートなど）の追加と、アラートのトリガー登録。スプレッドシートの「稼働報告」→「初期設定」と同じ</span></td><td><button class="btn primary" data-setup="kintai">実行</button></td></tr>
+        <tr><td><b>次月見積書・交通費の初期設定</b><br><span class="hint">条件マスタへの列追加（見積の1日時間・交通費の支給・次月見積）、ひな形と履歴シートの作成、見積番号の式の更新。「帳票」→「設定」→「次月見積書・交通費の初期設定」と同じ</span></td><td><button class="btn primary" data-setup="extra">実行</button></td></tr>
+      </tbody></table></div>`);
+    $('page').innerHTML = setupCard + card('帳票の発行設定', setForm)
       + card('管理者', `<div class="bar"><span class="hint" style="margin:0">管理者サイトにログインできる人です（稼働者のアカウントとは別）。</span><span class="grow"></span><button class="btn primary" id="adAdd">管理者を追加</button></div>
         <div class="tablewrap"><table><thead><tr><th>氏名</th><th>メールアドレス</th><th>パスワード</th><th>状態</th><th></th></tr></thead><tbody>
         ${ad.admins.map((a, i) => `<tr><td>${esc(a.name)}</td><td>${esc(a.email)}</td><td>${a.hasPassword ? '<span class="tag t-ok">設定済み</span>' : '<span class="tag t-warn">未設定</span>'}</td>
@@ -838,6 +849,14 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
       if (done) go('settings');
     };
     $('adAdd').onclick = () => editAdmin(null);
+    document.querySelectorAll('[data-setup]').forEach(b => { b.onclick = async () => {
+      const name = b.dataset.setup === 'kintai' ? '勤怠の初期設定' : '次月見積書・交通費の初期設定';
+      if (!(await confirmBox(name, `${name}を実行します。入力済みのデータは消えません。`, '実行する'))) return;
+      try { const r = await api('adminSetup', { kind: b.dataset.setup }, `${name}を実行しています…`);
+        await dialog('完了しました', `<p style="white-space:pre-line;margin:0">${esc(r.message)}</p>`, [{ label: '閉じる', cls: 'primary' }]);
+        go('settings');
+      } catch (e) { fail(e); }
+    }; });
     document.querySelectorAll('[data-ad]').forEach(b => { b.onclick = () => editAdmin(ad.admins[+b.dataset.ad]); });
   }
 
