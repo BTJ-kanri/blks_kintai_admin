@@ -339,7 +339,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
     go((location.hash || '#dash').slice(1));
   }
   async function refreshPending() {
-    try { const r = await api('adminRequests'); S.boot.pending = r.requests.filter(x => x.status === '申請中').length; buildNav(); } catch (e) {}
+    try { const r = await api('adminRequests'); S.boot.pending = r.requests.filter(x => x.status === '申請中' || x.unprocessed).length; buildNav(); } catch (e) {}
   }
 
   /* ========== ダッシュボード ========== */
@@ -427,16 +427,17 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
   /* ========== 申請 ========== */
   async function renderRequests() {
     const d = await api('adminRequests');
-    S.boot.pending = d.requests.filter(x => x.status === '申請中').length; buildNav();
-    const only = S.cache.reqAll ? null : '申請中';
-    const list = d.requests.filter(r => !only || r.status === only);
+    const todo = x => x.status === '申請中' || x.unprocessed;
+    S.boot.pending = d.requests.filter(todo).length; buildNav();
+    const list = d.requests.filter(r => S.cache.reqAll || todo(r));
     const tone = { '申請中': 't-warn', '承認': 't-ok', '却下': 't-ng', '取消': 't-mute' };
-    $('page').innerHTML = card('', `<div class="bar"><select id="reqFilter"><option value="">申請中だけ</option><option value="all"${S.cache.reqAll ? ' selected' : ''}>すべて（最新300件）</option></select></div>
-      <p class="hint">承認すると、その日の稼働記録が申請どおりに直り、本人にメールで知らせます。</p>
+    $('page').innerHTML = card('', `<div class="bar"><select id="reqFilter"><option value="">申請中・未反映だけ</option><option value="all"${S.cache.reqAll ? ' selected' : ''}>すべて（最新300件）</option></select></div>
+      <p class="hint">承認すると、その日の稼働記録が申請どおりに直り、本人にメールで知らせます。「未反映」は、スプレッドシートで状態だけ「承認／却下」に変えて、まだ反映していない申請です。「反映して通知」を押すと記録に反映します。</p>
       <div class="tablewrap"><table><thead><tr><th>申請日時</th><th>氏名</th><th>内容</th><th>理由</th><th>状態</th><th>管理者コメント・結果</th><th></th></tr></thead><tbody>
       ${list.map((r, i) => `<tr><td>${esc(r.appliedAt.slice(5, 16))}</td><td>${esc(r.name)}</td><td>${esc(r.label)}</td><td class="wrap">${esc(r.note)}</td>
-        <td><span class="tag ${tone[r.status] || 't-mute'}">${esc(r.status)}</span></td><td class="wrap">${esc([r.comment, r.status !== '申請中' ? r.result : ''].filter(Boolean).join('／'))}</td>
-        <td>${r.status === '申請中' ? `<button class="btn sm ok" data-dec="${i}" data-st="承認">承認</button> <button class="btn sm danger" data-dec="${i}" data-st="却下">却下</button>` : ''}</td></tr>`).join('')
+        <td><span class="tag ${tone[r.status] || 't-mute'}">${esc(r.status)}</span>${r.unprocessed ? ' <span class="tag t-warn">未反映</span>' : ''}</td><td class="wrap">${esc([r.comment, r.status !== '申請中' ? r.result : ''].filter(Boolean).join('／'))}</td>
+        <td>${r.status === '申請中' ? `<button class="btn sm ok" data-dec="${i}" data-st="承認">承認</button> <button class="btn sm danger" data-dec="${i}" data-st="却下">却下</button>`
+          : r.unprocessed ? `<button class="btn sm primary" data-dec="${i}" data-st="${esc(r.status)}">${esc(r.status)}を反映して通知</button>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="7" class="empty">対象の申請はありません。</td></tr>'}
       </tbody></table></div>`);
     $('reqFilter').onchange = e => { S.cache.reqAll = !!e.target.value; go('requests'); };
@@ -531,15 +532,17 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
   /* ========== メンバー ========== */
   async function renderMembers() {
     const d = S.cache.members = await api('adminMembers');
-    $('page').innerHTML = card('', `<div class="bar"><span class="grow"></span><button class="btn primary" id="mAdd">メンバーを追加</button></div>
+    const pendM = d.users.some(u => u.pendingPassword);
+    $('page').innerHTML = card('', `<div class="bar"><span class="grow"></span>${pendM ? '<button class="btn" id="mApplyPw">シートのパスワードを反映</button>' : ''}<button class="btn primary" id="mAdd">メンバーを追加</button></div>
       <p class="hint">稼働者の名簿です（ユーザーシート）。社員番号は条件マスタのスタッフ番号と同じ番号にしてください（請求の集計に使います）。</p>
       <div class="tablewrap"><table><thead><tr><th>社員番号</th><th>氏名</th><th>メールアドレス</th><th>勤務曜日</th><th>契約時間</th><th>アラート</th><th>勤務地</th><th>パスワード</th><th>状態</th><th></th></tr></thead><tbody>
       ${d.users.map((u, i) => `<tr><td>${esc(u.no) || '<span class="tag t-warn">未入力</span>'}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.workdays)}</td><td>${esc(u.contractLabel)}</td><td>${esc(u.alertLabel)}</td>
-        <td class="wrap">${esc(u.places.join('、'))}</td><td>${u.hasPassword ? '<span class="tag t-ok">設定済み</span>' : '<span class="tag t-warn">未設定</span>'}</td>
+        <td class="wrap">${esc(u.places.join('、'))}</td><td>${u.hasPassword ? '<span class="tag t-ok">設定済み</span>' : '<span class="tag t-warn">未設定</span>'}${u.pendingPassword ? ' <span class="tag t-warn">シートに未反映あり</span>' : ''}</td>
         <td>${u.active ? '<span class="tag t-ok">有効</span>' : '<span class="tag t-mute">無効</span>'}</td>
         <td><button class="btn sm" data-m="${i}">編集</button> <button class="btn sm" data-pw="${i}">パスワード</button></td></tr>`).join('') || '<tr><td colspan="10" class="empty">メンバーがいません。</td></tr>'}
       </tbody></table></div>`);
     $('mAdd').onclick = () => editMember(null);
+    if (pendM) $('mApplyPw').onclick = applySheetPasswords;
     document.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => editMember(d.users[+b.dataset.m]); });
     document.querySelectorAll('[data-pw]').forEach(b => { b.onclick = () => resetPassword(d.users[+b.dataset.pw]); });
   }
@@ -569,6 +572,15 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
       <div class="form"><label class="full">新しいパスワード（${S.cache.members.defaults.minPassword}文字以上）<input id="fPw" type="text" autocomplete="off"></label></div>`,
       [{ label: '閉じる' }, { label: '設定する', cls: 'primary', run: async () => { await api('adminMemberPassword', { email: u.email, password: fv('fPw') }); toast('パスワードを設定しました。'); return true; } }]);
     go('members');
+  }
+
+  /** スプレッドシートの「パスワード（初期設定用）」に書かれたパスワードを反映（メニュー「パスワードを反映」と同じ） */
+  async function applySheetPasswords() {
+    if (!(await confirmBox('パスワードを反映', 'スプレッドシートの「ユーザー」「管理者」シートの「パスワード（初期設定用）」に書かれたパスワードを反映し、その欄を消します。', '反映する'))) return;
+    try { const r = await api('adminApplyPasswords', {}, '反映しています…');
+      await dialog('パスワードを反映しました', `<p style="white-space:pre-line;margin:0">${esc(r.message)}</p>`, [{ label: '閉じる', cls: 'primary' }]);
+      go(S.page);
+    } catch (e) { fail(e); }
   }
 
   /* ========== 表の編集（汎用） ========== */
@@ -897,9 +909,9 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
         <tr><td><b>次月見積書・交通費の初期設定</b><br><span class="hint">条件マスタへの列追加（見積の1日時間・交通費の支給・次月見積）、ひな形と履歴シートの作成、見積番号の式の更新。「帳票」→「設定」→「次月見積書・交通費の初期設定」と同じ</span></td><td><button class="btn primary" data-setup="extra">実行</button></td></tr>
       </tbody></table></div>`);
     $('page').innerHTML = setupCard + card('帳票の発行設定', setForm)
-      + card('管理者', `<div class="bar"><span class="hint" style="margin:0">管理者サイトにログインできる人です（稼働者のアカウントとは別）。</span><span class="grow"></span><button class="btn primary" id="adAdd">管理者を追加</button></div>
+      + card('管理者', `<div class="bar"><span class="hint" style="margin:0">管理者サイトにログインできる人です（稼働者のアカウントとは別）。</span><span class="grow"></span>${ad.admins.some(a => a.pendingPassword) ? '<button class="btn" id="adApplyPw">シートのパスワードを反映</button>' : ''}<button class="btn primary" id="adAdd">管理者を追加</button></div>
         <div class="tablewrap"><table><thead><tr><th>氏名</th><th>メールアドレス</th><th>パスワード</th><th>状態</th><th></th></tr></thead><tbody>
-        ${ad.admins.map((a, i) => `<tr><td>${esc(a.name)}</td><td>${esc(a.email)}</td><td>${a.hasPassword ? '<span class="tag t-ok">設定済み</span>' : '<span class="tag t-warn">未設定</span>'}</td>
+        ${ad.admins.map((a, i) => `<tr><td>${esc(a.name)}</td><td>${esc(a.email)}</td><td>${a.hasPassword ? '<span class="tag t-ok">設定済み</span>' : '<span class="tag t-warn">未設定</span>'}${a.pendingPassword ? ' <span class="tag t-warn">シートに未反映あり</span>' : ''}</td>
           <td>${a.active ? '<span class="tag t-ok">有効</span>' : '<span class="tag t-mute">無効</span>'}</td><td><button class="btn sm" data-ad="${i}">編集</button></td></tr>`).join('')}</tbody></table></div>`);
     if (s.docsReady) $('setSave').onclick = async () => {
       const v = {}; document.querySelectorAll('[data-set]').forEach(i => { v[i.dataset.set] = i.value; });
@@ -917,6 +929,7 @@ dialog h2{margin:0 0 14px;font-size:1.0625rem}
       if (done) go('settings');
     };
     $('adAdd').onclick = () => editAdmin(null);
+    if ($('adApplyPw')) $('adApplyPw').onclick = applySheetPasswords;
     document.querySelectorAll('[data-setup]').forEach(b => { b.onclick = async () => {
       const name = b.dataset.setup === 'kintai' ? '勤怠の初期設定' : '次月見積書・交通費の初期設定';
       if (!(await confirmBox(name, `${name}を実行します。入力済みのデータは消えません。`, '実行する'))) return;
